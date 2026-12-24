@@ -30,7 +30,7 @@ const PAGE = 20;
         <option value="all">Mọi trạng thái</option><option value="on">Đang bán</option><option value="off">Đang ẩn</option><option value="sale">Đang giảm giá</option>
       </select>
     </div>
-    <div class="card"><div class="tbl-wrap"><table class="tbl">
+    <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
       <thead><tr><th></th><th>Sản phẩm</th><th>Quầy</th><th class="r">Giá</th><th class="r">Giá giảm</th><th class="r">Tồn</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody>
         @for (p of paged(); track p.id) {

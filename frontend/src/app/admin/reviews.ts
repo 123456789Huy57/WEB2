@@ -21,7 +21,7 @@ interface AdminReview { id: string; productId: string; productName?: string; use
       </select>
       <button class="btn btn-stone btn-sm" type="button" (click)="load()">Tìm</button>
     </div>
-    <div class="card"><div class="tbl-wrap"><table class="tbl">
+    <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
       <thead><tr><th>Sản phẩm</th><th>Khách</th><th class="r">Sao</th><th>Nhận xét</th><th>Ngày</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody>
         @for (r of items(); track r.id) {

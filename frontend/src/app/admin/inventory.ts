@@ -22,7 +22,7 @@ import { ImgFallbackDirective } from '../shared/img-fallback.directive';
       <input class="adm-input" type="search" placeholder="Tìm sản phẩm" [value]="q()" (input)="q.set($any($event.target).value)" aria-label="Tìm sản phẩm">
       <label class="check"><input type="checkbox" [checked]="onlyLow()" (change)="onlyLow.set($any($event.target).checked)"> Chỉ hiện hàng sắp hết</label>
     </div>
-    <div class="card"><div class="tbl-wrap"><table class="tbl">
+    <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
       <thead><tr><th></th><th>Sản phẩm</th><th>Quầy</th><th class="r">Còn</th><th>Nhập thêm</th><th>Đặt lại số tồn</th></tr></thead>
       <tbody>
         @for (p of list(); track p.id) {

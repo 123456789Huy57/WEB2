@@ -14,7 +14,7 @@ import { VndPipe } from '../shared/vnd.pipe';
   template: `
     <div class="adm-head"><div><h1 class="h2">Khách hàng</h1><p>Tài khoản đã đăng ký và chi tiêu từ các đơn không bị hủy.</p></div></div>
     <div class="toolbar"><input class="adm-input" type="search" placeholder="Tìm tên, email, số điện thoại" [value]="q()" (input)="q.set($any($event.target).value)" aria-label="Tìm khách hàng"></div>
-    <div class="card"><div class="tbl-wrap"><table class="tbl">
+    <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
       <thead><tr><th>Khách hàng</th><th>Liên hệ</th><th>Ngày tham gia</th><th class="r">Số đơn</th><th class="r">Đã chi</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody>
         @for (u of list(); track u.id) {

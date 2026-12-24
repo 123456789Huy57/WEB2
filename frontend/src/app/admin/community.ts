@@ -27,7 +27,7 @@ const PAGE = 50;
       </select>
       <button class="btn btn-stone btn-sm" type="button" (click)="load()">Tìm</button>
     </div>
-    <div class="card"><div class="tbl-wrap"><table class="tbl">
+    <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
       <thead><tr><th>Bài viết</th><th>Tác giả</th><th class="r">Tương tác</th><th>Ngày</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody>
         @for (p of posts(); track p.id) {

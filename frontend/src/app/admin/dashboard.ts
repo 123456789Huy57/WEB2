@@ -30,10 +30,10 @@ interface RulesData {
   template: `
     <div class="adm-head"><div><h1 class="h2">Tổng quan</h1><p>Tính trên toàn bộ đơn hàng. Đơn đã hủy không tính doanh thu; đã thu {{ (d()?.collected ?? 0) | vnd }} từ đơn đã thanh toán.</p></div></div>
     <dl class="stats">
-      <div class="card stat"><dt>Doanh thu 7 ngày</dt><dd class="num">{{ revenue7() | vnd }}</dd><p class="sub">Tổng từ trước tới nay {{ revenueAll() | vnd }}</p></div>
-      <div class="card stat"><dt>Đơn hàng</dt><dd class="num">{{ totalOrders() }}</dd><p class="sub">{{ count('pending') }} đơn chờ xác nhận</p></div>
-      <div class="card stat"><dt>Giá trị đơn trung bình</dt><dd class="num">{{ aov() | vnd }}</dd><p class="sub">{{ d()?.activeProducts ?? ps.all().length }} sản phẩm đang bán</p></div>
-      <div class="card stat"><dt>Khách hàng</dt><dd class="num">{{ customers() }}</dd><p class="sub">{{ lowStock().length }} sản phẩm sắp hết hàng</p></div>
+      <div class="card stat"><dt>Doanh thu 7 ngày</dt><dd class="num">{{ revenue7() | vnd }}</dd><dd class="sub">Tổng từ trước tới nay {{ revenueAll() | vnd }}</dd></div>
+      <div class="card stat"><dt>Đơn hàng</dt><dd class="num">{{ totalOrders() }}</dd><dd class="sub">{{ count('pending') }} đơn chờ xác nhận</dd></div>
+      <div class="card stat"><dt>Giá trị đơn trung bình</dt><dd class="num">{{ aov() | vnd }}</dd><dd class="sub">{{ d()?.activeProducts ?? ps.all().length }} sản phẩm đang bán</dd></div>
+      <div class="card stat"><dt>Khách hàng</dt><dd class="num">{{ customers() }}</dd><dd class="sub">{{ lowStock().length }} sản phẩm sắp hết hàng</dd></div>
     </dl>
     <div class="grid-2">
       <section class="card" aria-labelledby="h-rev">
@@ -57,7 +57,7 @@ interface RulesData {
     <div class="grid-2">
       <section class="card" aria-labelledby="h-recent">
         <h2 class="h3" id="h-recent">Đơn mới nhất</h2>
-        <div class="tbl-wrap"><table class="tbl">
+        <div class="tbl-wrap" tabindex="0"><table class="tbl">
           <thead><tr><th>Mã đơn</th><th>Khách</th><th>Thời gian</th><th class="r">Tổng</th><th>Trạng thái</th></tr></thead>
           <tbody>
             @for (o of orders.all().slice(0, 6); track o.orderCode) {
@@ -68,7 +68,7 @@ interface RulesData {
       </section>
       <section class="card" aria-labelledby="h-top">
         <h2 class="h3" id="h-top">Bán chạy theo đơn</h2>
-        <div class="tbl-wrap"><table class="tbl">
+        <div class="tbl-wrap" tabindex="0"><table class="tbl">
           <thead><tr><th>Sản phẩm</th><th class="r">Đã bán</th><th class="r">Doanh thu</th></tr></thead>
           <tbody>
             @for (t of top(); track t.name) {
@@ -90,7 +90,7 @@ interface RulesData {
             <button class="tab" type="button" [attr.aria-pressed]="ruleSource() === 'recipes'" (click)="ruleSource.set('recipes')">Từ công thức <span class="num">{{ r.recipes.totalRules }}</span></button>
           </div>
         </div>
-        <div class="tbl-wrap"><table class="tbl">
+        <div class="tbl-wrap" tabindex="0"><table class="tbl">
           <thead><tr><th>Khi mua</th><th>Thường mua thêm</th><th class="r">Số lần</th><th class="r">Support</th><th class="r">Confidence</th><th class="r">Lift</th></tr></thead>
           <tbody>
             @for (x of shownRules(); track x.from + x.to) {

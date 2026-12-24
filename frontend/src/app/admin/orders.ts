@@ -21,8 +21,8 @@ interface RefundPayment { id: string; orderCode: string; txnRef: string; transac
     @if (refunds().length) {
       <div class="card" style="margin-bottom:16px;padding:16px">
         <h2 class="h4" style="margin:0 0 4px">Cần hoàn tiền <span class="num">({{ refunds().length }})</span></h2>
-        <p class="small muted" style="margin:0 0 12px">Khách đã trả tiền online cho đơn đã hủy. Hoàn tiền trên cổng VNPay rồi bấm xác nhận.</p>
-        <div class="tbl-wrap"><table class="tbl">
+        <p class="small muted" style="margin:0 0 12px">Khách đã trả tiền online cho đơn đã hủy. Hoàn tiền qua ngân hàng hoặc cổng VNPay rồi bấm xác nhận.</p>
+        <div class="tbl-wrap" tabindex="0"><table class="tbl">
           <thead><tr><th>Mã đơn</th><th>Mã giao dịch</th><th class="r">Số tiền</th><th>Thời điểm trả</th><th></th></tr></thead>
           <tbody>
             @for (p of refunds(); track p.id) {
@@ -46,7 +46,7 @@ interface RefundPayment { id: string; orderCode: string; txnRef: string; transac
         <button class="tab" type="button" [attr.aria-pressed]="filter() === t.key" (click)="filter.set(t.key)">{{ t.label }} <span class="num">({{ t.n }})</span></button>
       }
     </div>
-    <div class="card"><div class="tbl-wrap"><table class="tbl">
+    <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
       <thead><tr><th>Mã đơn</th><th>Thời gian</th><th>Khách hàng</th><th class="r">Tổng</th><th>Thanh toán</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody>
         @for (o of list(); track o.orderCode) {

@@ -14,7 +14,7 @@
         <ul class="lines">
           @for (l of cart.lines(); track l.p.id) {
             <li>
-              <a class="ph" [routerLink]="['/san-pham', l.p.slug || l.p.id]"><img [fmImg]="l.p.name" [src]="ps.img(l.p)" alt=""></a>
+              <a class="ph" [routerLink]="['/san-pham', l.p.slug || l.p.id]" tabindex="-1" aria-hidden="true"><img [fmImg]="l.p.name" [src]="ps.img(l.p)" alt=""></a>
               <div>
                 <a class="nm" [routerLink]="['/san-pham', l.p.slug || l.p.id]">{{ ps.shortName(l.p) }}</a>
                 <p class="meta num">{{ ps.price(l.p) | vnd }} / {{ ps.unit(l.p) }}@if (ps.off(l.p)) { · giảm {{ ps.off(l.p) }}% }</p>

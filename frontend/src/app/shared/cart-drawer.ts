@@ -26,7 +26,7 @@ import { ImgFallbackDirective } from './img-fallback.directive';
         <ul class="dr-lines">
           @for (l of cart.lines(); track l.p.id) {
             <li>
-              <a class="ph" [routerLink]="['/san-pham', l.p.slug || l.p.id]"><img [fmImg]="l.p.name" [src]="ps.img(l.p)" alt=""></a>
+              <a class="ph" [routerLink]="['/san-pham', l.p.slug || l.p.id]" tabindex="-1" aria-hidden="true"><img [fmImg]="l.p.name" [src]="ps.img(l.p)" alt=""></a>
               <div>
                 <a class="nm" [routerLink]="['/san-pham', l.p.slug || l.p.id]">{{ ps.shortName(l.p) }}</a>
                 <div class="qty">

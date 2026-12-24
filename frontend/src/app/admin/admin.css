@@ -22,7 +22,7 @@
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .stat dt { color: var(--muted); font-size: var(--t-small); }
 .stat dd { margin: 6px 0 0; font-family: var(--display); font-size: 34px; line-height: 1.1; }
-.stat .sub { margin-top: 6px; font-size: var(--t-small); color: var(--muted); }
+.stat .sub { margin-top: 6px; font-family: inherit; line-height: 1.5; font-size: var(--t-small); color: var(--muted); }
 .grid-2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; margin-bottom: 12px; }
 .bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: end; height: 220px; padding-top: 24px; }
 .bar { display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; }
@@ -43,7 +43,8 @@
 .tbl .thumb { width: 44px; height: 44px; border-radius: var(--r); background: var(--stone); }
 .tbl .thumb img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; padding: 6%; }
 .tbl .nm { font-weight: 500; max-width: 340px; }
-.tbl tr.dim td { opacity: .55; }
+.tbl tr.dim td { color: var(--muted); }
+.tbl tr.dim img { opacity: .6; }
 .tbl select, .adm-input, .adm select { height: 38px; border-radius: var(--r); border: 1px solid var(--stone-2); background: var(--paper); padding: 0 10px; font-size: 15px; }
 .adm-input { padding: 0 14px; min-width: 0; }
 .adm-input:focus, .tbl select:focus { outline: none; border-color: var(--forest); }

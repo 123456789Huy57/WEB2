@@ -15,7 +15,7 @@ import { VndPipe } from '../shared/vnd.pipe';
       <div><h1 class="h2">Voucher</h1><p>Mã tắt thì khách không áp dụng được nữa, kể cả mã đã lưu.</p></div>
       <button class="btn btn-forest" type="button" (click)="edit(null)">Tạo mã mới</button>
     </div>
-    <div class="card"><div class="tbl-wrap"><table class="tbl">
+    <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
       <thead><tr><th>Mã</th><th>Nội dung</th><th class="r">Mức giảm</th><th class="r">Đơn tối thiểu</th><th>Hiệu lực</th><th class="r">Đã dùng</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody>
         @for (v of list(); track v.code) {

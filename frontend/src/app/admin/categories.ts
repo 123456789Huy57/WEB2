@@ -11,7 +11,7 @@ import { norm } from '../core/storage';
   template: `
     <div class="adm-head"><div><h1 class="h2">Danh mục</h1><p>Quản lý quầy hàng và danh mục con.</p></div><button class="btn btn-forest" type="button" (click)="edit(null)">Thêm danh mục</button></div>
     <div class="toolbar"><input class="adm-input" type="search" placeholder="Tìm danh mục" aria-label="Tìm danh mục" [value]="q()" (input)="q.set($any($event.target).value)"></div>
-    <div class="card tbl-wrap"><table class="tbl"><thead><tr><th>Tên</th><th>Đường dẫn</th><th>Sản phẩm đang bán</th><th>Thứ tự</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+    <div class="card tbl-wrap" tabindex="0"><table class="tbl"><thead><tr><th>Tên</th><th>Đường dẫn</th><th>Sản phẩm đang bán</th><th>Thứ tự</th><th>Trạng thái</th><th></th></tr></thead><tbody>
       @for (category of list(); track category.id) {
         <tr><td class="nm">{{ category.name }}<br><span class="muted small">{{ category.subcategories.length }} danh mục con</span></td><td>{{ category.slug }}</td><td>{{ category.productCount }}</td><td>{{ category.sortOrder }}</td><td>{{ category.active === false ? 'Đang ẩn' : 'Đang hiện' }}</td><td><button class="link-btn" type="button" (click)="edit(category)">Sửa</button><button class="link-btn" type="button" style="margin-left:16px" [disabled]="busy()" (click)="toggle(category)">{{ category.active === false ? 'Hiện' : 'Ẩn' }}</button></td></tr>
       } @empty { <tr><td colspan="6" class="empty-row">Không tìm thấy danh mục.</td></tr> }

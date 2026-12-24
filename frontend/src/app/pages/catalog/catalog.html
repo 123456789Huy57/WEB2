@@ -47,7 +47,7 @@
       <h2 class="f-h">Khoảng giá</h2>
       <ul class="opt-list" role="radiogroup" aria-label="Khoảng giá">
         @for (r of priceRanges; track r.key) {
-          <li><button type="button" role="radio" [attr.aria-checked]="price() === r.key" (click)="price.set(price() === r.key ? '' : r.key)">{{ r.label }}</button></li>
+          <li role="none"><button type="button" role="radio" [attr.aria-checked]="price() === r.key" (click)="price.set(price() === r.key ? '' : r.key)">{{ r.label }}</button></li>
         }
       </ul>
     </div>
