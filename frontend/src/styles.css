@@ -301,6 +301,8 @@ fm-root:has(.ship) .footer { margin-top: 0; }
 /* Khung trang con */
 .page-head { padding-top: clamp(40px, 5vw, 72px); padding-bottom: 32px; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--t-small); color: var(--muted); margin-bottom: 18px; }
+/* Nút dạng liên kết: Chép số tài khoản, Sửa, Ẩn. Dùng ở cả cửa hàng và trang quản trị */
+.link-btn { border: 0; background: none; padding: 0; color: var(--forest); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .crumbs a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .crumbs span[aria-hidden] { opacity: .6; }
 .page-head .h2 + p { margin-top: 14px; max-width: 560px; }
