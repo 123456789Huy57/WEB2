@@ -6,6 +6,7 @@ Giao diện Angular 20 của FreshMart. Mọi dữ liệu (tài khoản, sản p
 npm install
 npm start          # http://localhost:4200, gọi API qua proxy tới http://localhost:3000
 npm run build      # đóng gói vào dist/freshmart/browser
+npm test           # quy tắc giỏ hàng và mua lại (tests/), cần Node.js 22.18 trở lên
 ```
 
 Cần chạy backend trước. Ở máy dev, `src/proxy.conf.json` chuyển `/api` và `/images` sang backend. Khi triển khai, `vercel.json` làm việc tương tự nên trình duyệt chỉ thấy một tên miền.
@@ -34,7 +35,7 @@ public/
 | Đường dẫn | Trang |
 |---|---|
 | `/` | Trang chủ |
-| `/san-pham`, `/san-pham/:id` | Danh sách theo quầy, bộ lọc; chi tiết sản phẩm, đánh giá, sản phẩm mua kèm |
+| `/san-pham`, `/san-pham/:id` | Danh sách theo quầy, bộ lọc; chi tiết sản phẩm, đánh giá, sản phẩm mua kèm. `?mua=1`: các món khách đã mua |
 | `/so-sanh` | So sánh sản phẩm |
 | `/gio-hang` | Giỏ hàng, voucher, gợi ý thêm |
 | `/thanh-toan` | Thông tin nhận hàng, khung giờ giao, phương thức thanh toán |

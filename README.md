@@ -14,7 +14,7 @@ Website đi chợ online kèm **Meal Planner**: chọn những nguyên liệu đ
 - Xem 227 sản phẩm trong 13 quầy, tìm kiếm không cần gõ dấu, lọc theo giá và loại, so sánh sản phẩm.
 - Giỏ hàng cập nhật ngay, voucher, miễn phí giao cho đơn từ 300.000 đ.
 - Đặt đơn với khung giờ giao hàng, thanh toán bằng tiền mặt (COD), VNPay hoặc chuyển khoản VietQR tự xác nhận.
-- Theo dõi, hủy và mua lại đơn hàng; tra cứu đơn bằng mã.
+- Theo dõi, hủy và mua lại đơn hàng; danh sách món đã mua xếp theo số lần mua; tra cứu đơn bằng mã.
 - Meal Planner: 66 công thức, chấm điểm theo nguyên liệu đang có, quy đổi gram sang gói hàng thật, chỉnh theo số người ăn.
 - Cộng đồng: đăng bài, bình luận, thả cảm xúc, bình chọn, xem món được nấu nhiều nhất trong ngày.
 - Đánh giá sản phẩm (chỉ khi đã nhận hàng), gợi ý "thường được mua cùng".
@@ -141,7 +141,17 @@ Chạy trong thư mục `backend`:
 
 Integration test tự tạo một database tạm và xóa sau khi chạy, không ảnh hưởng dữ liệu đang dùng.
 
-Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm run build` để đóng gói bản production.
+Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm run build` để đóng gói bản production, `npm test` để kiểm tra quy tắc giỏ hàng và mua lại (cần Node.js 22.18 trở lên).
+
+## Cập nhật sau khi nộp đồ án
+
+**25/12/2026.** Chỉ sửa frontend, không đổi API, database hay biến môi trường.
+
+- **Món đã mua** (`/san-pham?mua=1`): khách quen thêm lại món cũ mà không phải tìm. Giỏ trống cũng gợi ý bốn món hay mua. Cách đo có ích hay không: tỷ lệ dòng hàng trong đơn mới là món khách đã từng mua, tính được từ collection `orders` sẵn có.
+- **Sửa món lỗi ngay trong giỏ**: trước đây món vừa hết hàng biến mất khỏi giỏ, khách bấm đặt hàng thì bị trả về giỏ mà không biết phải sửa gì. Giờ giỏ và trang thanh toán ghi rõ món nào, kho còn bao nhiêu, kèm nút sửa. Cách đo: số lần `POST /api/orders` trả về `CART_INVALID` mà sau đó khách vẫn đặt được đơn.
+- Điện thoại: tổng tiền và nút đặt hàng dính đáy ở giỏ và thanh toán; bỏ nhầm món thì có nút Hoàn tác; lỗi trong form đưa con trỏ tới đúng ô.
+- Server Render đang ngủ: hiện khung chờ thay cho trang trống; khách đã đăng nhập không còn bị đẩy sang trang Đăng nhập; giỏ và đơn hàng đang tải thì không báo nhầm là "trống".
+- Hiệu ứng ngắn cho giỏ hàng, xem [docs/design-system.md](docs/design-system.md) mục 7.
 
 ## Lỗi thường gặp
 

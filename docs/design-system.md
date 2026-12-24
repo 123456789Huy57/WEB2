@@ -81,6 +81,15 @@ Có năm cỡ chữ: `--t-small` 14px, `--t-body` 16px, `--t-lead` 19px, `--t-he
 | Ảnh sản phẩm phóng nhẹ và nghiêng khi rê chuột | `transform` |
 | Gạch chân menu mọc từ trái sang | `transform: scaleX` |
 
+| Nút "+" trên thẻ sản phẩm mở thành bộ chọn số lượng (180 ms) | `.stepper.pop`, chỉ chạy khi khách vừa bấm |
+| Số trên biểu tượng giỏ nảy nhẹ khi số món đổi (260 ms) | `.badge.bump`; bấm +/− cùng một món thì không nảy |
+| Ngăn giỏ trượt vào 240 ms, trượt ra 180 ms, nền mờ theo | `.drawer`, `@starting-style`, `allow-discrete` |
+| Món bị bỏ khỏi giỏ trượt ra rồi mới mất (160 ms) | `.line-out` qua `animate.leave` của Angular |
+| Chuyển trang mờ ngắn, ảnh thẻ bay sang ảnh lớn trang chi tiết | View Transitions của Angular Router. Chỉ đổi `?query` trên cùng trang (lọc, đổi quầy) thì đổi ngay |
+| Khung chờ thở nhẹ | `.skel`, chỉ đổi `opacity` |
+
+Quy tắc khi thêm hiệu ứng: chỉ `transform` và `opacity`; bấm 100–180 ms, mở và đóng 180–260 ms; phải cho khách biết điều gì vừa đổi; thao tác lặp liên tục thì không có hiệu ứng.
+
 Tất cả chỉ dùng CSS, không dùng thư viện animation. Khi người dùng bật `prefers-reduced-motion`, mọi chuyển động tắt và nội dung vẫn hiện đầy đủ.
 
 ## 8. Thành phần chính
@@ -94,6 +103,9 @@ Tất cả chỉ dùng CSS, không dùng thư viện animation. Khi người dù
 | Đi chợ theo quầy | `fm-aisle-carousel`: nền kem, banner bo góc đổi màu theo quầy (vàng, xanh đậm, chanh, xanh lá lặp lại). Trạng thái băng chuyền nằm trong class `Carousel` (`shared/carousel.ts`) |
 | Có gì trong bếp, nấu món đó | `fm-kitchen-match`: kệ 8 nguyên liệu bấm chọn (ô kem, đang chọn tô vàng) và thẻ công thức của món hợp nhất, dùng chung thuật toán `MealPlannerService.generate` với trang Meal Planner |
 | Lướt món (Cộng đồng, `?xem=luot`) | `fm-dish-reel`: mỗi màn một món, cuộn dọc có hít (scroll-snap), phím ↑ ↓ / J K; khung món nền đen chữ kem, không phủ gradient lên ảnh; bảng nguyên liệu nền kem kèm sản phẩm, giá và nút thêm vào giỏ (điện thoại: tấm trượt từ dưới lên). Chỉ dựng đủ ±2 món quanh món đang xem |
+| Thanh tổng tiền | `.pay-bar`: tổng tiền và nút đặt hàng dính đáy ở Giỏ hàng, Thanh toán khi màn hình từ 1000px trở xuống. Nút trong khung bên phải mang `.wide-only` để không có hai nút giống nhau. Toast tự nổi lên trên thanh này |
+| Món cần sửa trong giỏ | `fm-cart-issues`: hiện khi server báo món hết hàng, thiếu hàng hoặc ngừng bán; mỗi món một nút sửa |
+| Khung chờ cả trang | `fm-page-skeleton`: mở thẳng trang con khi dữ liệu chưa về. Thanh `.notice` đổi sang nền vàng (`.wait`) khi server đang khởi động |
 | Dải chữ chạy | `.marquee` |
 | Thanh thông báo | `.notice` (trong `app.ts`) |
 
