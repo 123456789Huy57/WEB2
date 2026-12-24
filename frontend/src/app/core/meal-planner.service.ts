@@ -31,6 +31,7 @@ export class MealPlannerService {
   private data = inject(DataService);
   private products = inject(ProductService);
   readonly ingredients = this.data.ingredients;
+  constructor() { void this.data.loadExtras(); }
   private ingById = computed(() => new Map(this.ingredients().map(i => [i.id, i])));
 
   ingredient(id: string): Ingredient | undefined { return this.ingById().get(id); }

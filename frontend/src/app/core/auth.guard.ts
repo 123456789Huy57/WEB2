@@ -9,28 +9,30 @@ import { ToastService } from './toast.service';
 export const dataGuard: CanActivateFn = () => inject(DataService).ready().then(() => true);
 
 /** Trang cần đăng nhập (Tài khoản) */
-export const authGuard: CanActivateFn = (_route, state) => {
-  const auth = inject(AuthService);
-  return auth.user() ? true : inject(Router).createUrlTree(['/dang-nhap'], { queryParams: { next: state.url } });
+export const authGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthService), router = inject(Router);
+  await auth.ready();
+  return auth.user() ? true : router.createUrlTree(['/dang-nhap'], { queryParams: { next: state.url } });
 };
 
 /** Trang chỉ dành cho quản trị viên.
  *  Khách chưa đăng nhập: sang trang Đăng nhập kèm ghi chú cần tài khoản admin.
  *  Đã đăng nhập bằng tài khoản khách: trang Đăng nhập sẽ đẩy về Tài khoản (guestGuard), nên báo lý do ngay ở đây. */
-export const adminGuard: CanActivateFn = (_route, state) => {
-  const auth = inject(AuthService);
-  if (auth.isAdmin()) return true;
-  const router = inject(Router);
+export const adminGuard: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthService), data = inject(DataService), router = inject(Router), toast = inject(ToastService);
+  await auth.ready();
+  if (auth.isAdmin()) { await data.ready(); return true; } // bản catalog đầy đủ của admin
   if (auth.user()) {
-    inject(ToastService).error('Trang quản trị cần tài khoản admin. Đăng xuất rồi đăng nhập bằng tài khoản quản trị.');
+    toast.error('Trang quản trị cần tài khoản admin. Đăng xuất rồi đăng nhập bằng tài khoản quản trị.');
     return router.createUrlTree(['/tai-khoan']);
   }
   return router.createUrlTree(['/dang-nhap'], { queryParams: { next: state.url, admin: 1 } });
 };
 
 /** Đã đăng nhập thì không cần vào trang đăng nhập nữa */
-export const guestGuard: CanActivateFn = () => {
-  const auth = inject(AuthService);
+export const guestGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService), router = inject(Router);
+  await auth.ready();
   if (!auth.user()) return true;
-  return inject(Router).createUrlTree([auth.isAdmin() ? '/admin' : '/tai-khoan']);
+  return router.createUrlTree([auth.isAdmin() ? '/admin' : '/tai-khoan']);
 };

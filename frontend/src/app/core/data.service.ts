@@ -9,7 +9,7 @@ import { cdnImage } from './cdn-image';
  *  Chỉ thử lại khi mất kết nối, 429 hoặc 502–504 (cổng chưa nối được tới server). Lỗi 500 là lỗi thật nên báo luôn. */
 const RETRY_DELAYS = [2000, 4000, 6000, 8000, 10000, 12000, 15000, 15000];
 const isWaking = (e: unknown) => e instanceof HttpErrorResponse && [0, 429, 502, 503, 504].includes(e.status);
-async function untilAwake<T>(run: () => Promise<T>, onWait: () => void = () => {}): Promise<T> {
+export async function untilAwake<T>(run: () => Promise<T>, onWait: () => void = () => {}): Promise<T> {
   for (let i = 0; ; i++) {
     try { return await run(); } catch (e) {
       if (i >= RETRY_DELAYS.length || !isWaking(e)) throw e;
@@ -35,7 +35,8 @@ export class DataService {
   /** Đang chờ server thức dậy: hiện thông báo phía trên trang, không thay nội dung trang */
   readonly waking = signal(false);
 
-  /** Dữ liệu Meal Planner và cửa hàng: nạp nền sau khi trang đã hiện, chỉ một lần (signal tự cập nhật giao diện khi có). */
+  /** Dữ liệu Meal Planner và cửa hàng (~45 KB): trang nào cần thì gọi ngay (MealPlannerService, trang cửa hàng);
+   *  các trang khác nạp nền lúc rảnh, sau khi catalog đã về, để không tranh băng thông với danh sách sản phẩm. Chỉ tải một lần. */
   private extras: Promise<void> | null = null;
   loadExtras(force = false): Promise<void> {
     if (this.extras && !force) return this.extras;
@@ -61,11 +62,14 @@ export class DataService {
     this.current = this.fetchCatalog(admin);
     return this.current;
   }
+  /** Vào trang bằng tài khoản admin thì bản công khai và bản đầy đủ tải gần như cùng lúc: bản gọi trước mà về sau thì bỏ */
+  private turn = 0;
+  private applied = 0;
   private async fetchCatalog(admin: boolean): Promise<void> {
+    const turn = ++this.turn;
     this.error.set('');
     this.users.set([]);
-    void this.loadExtras();
-    const slow = setTimeout(() => this.waking.set(true), 8000); // server treo chứ chưa báo lỗi
+    const slow = setTimeout(() => this.waking.set(true), 4000); // server treo chứ chưa báo lỗi
     try {
       const d = await untilAwake(() => firstValueFrom(forkJoin({
         products: this.http.get<Product[]>(admin ? '/api/admin/products' : '/api/products'),
@@ -73,6 +77,8 @@ export class DataService {
         vouchers: this.http.get<Voucher[]>(admin ? '/api/admin/vouchers' : '/api/vouchers'),
         users: admin ? this.http.get<Page<User>>('/api/admin/users?pageSize=100') : of(null)
       })), () => this.waking.set(true));
+      if (turn < this.applied) return;
+      this.applied = turn;
       this.products.set(d.products);
       this.categories.set(d.categories);
       this.vouchers.set(d.vouchers);
@@ -86,10 +92,14 @@ export class DataService {
         this.users.set(users);
       }
       store.remove('db.products');
+      const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 300));
+      idle(() => void this.loadExtras(), { timeout: 3000 });
     } catch (error) {
+      if (turn < this.applied) return;
+      this.applied = turn;
       this.products.set([]); this.categories.set([]); this.users.set([]);
       this.error.set('Chưa tải được sản phẩm. Bạn tải lại trang sau ít phút nhé.');
-    } finally { clearTimeout(slow); this.waking.set(false); }
+    } finally { clearTimeout(slow); if (turn === this.turn) this.waking.set(false); }
   }
   async saveProduct(p: Product): Promise<void> {
     const fields: (keyof Product)[] = ['name', 'slug', 'brand', 'category', 'subcategory', 'description', 'price', 'sale_price', 'unit', 'image_url', 'gallery', 'origin', 'badges', 'nutrition', 'netWeightGram', 'unitWeightGram', 'sellUnit', 'tags', 'active'];

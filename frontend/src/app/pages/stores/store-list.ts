@@ -47,6 +47,7 @@ import { norm } from '../../core/storage';
 })
 export class StoreList {
   protected data = inject(DataService);
+  constructor() { void this.data.loadExtras(); }
   protected q = signal('');
   protected open = (() => { const h = new Date().getHours(); return h >= 7 && h < 22; })();
   protected list = computed(() => {

@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { User } from './models';
-import { DataService } from './data.service';
+import { DataService, untilAwake } from './data.service';
 import { store } from './storage';
 
 type AuthResponse = { user: User | null; csrfToken: string };
@@ -16,6 +16,11 @@ export class AuthService {
   readonly user = signal<User | null>(null);
   readonly csrfToken = signal('');
   readonly isAdmin = computed(() => this.user()?.role === 'admin');
+  /** Lần khôi phục phiên lúc mở trang. Guard và giỏ hàng chờ promise này: server vừa ngủ dậy trả lời chậm
+   *  thì khách đã đăng nhập không bị đẩy sang trang Đăng nhập, giỏ không báo lỗi oan. */
+  private started: Promise<void> | null = null;
+  start(): Promise<void> { return this.started ??= untilAwake(() => this.restore()).catch(() => undefined); }
+  ready(): Promise<void> { return this.started ?? Promise.resolve(); }
   async restore(): Promise<void> {
     // Remove the old Web1 identity/password cache. The server session is authoritative.
     store.remove('user'); store.remove('users');
@@ -33,6 +38,7 @@ export class AuthService {
   }
   private async authenticate(url: string, body: object): Promise<{ ok: boolean; msg: string; user?: User }> {
     try {
+      await this.ready(); // lần khôi phục phiên còn đang chạy mà về sau sẽ ghi đè tài khoản vừa đăng nhập
       if (!this.csrfToken()) await this.restore();
       const response = await firstValueFrom(this.http.post<AuthResponse>(url, body));
       this.accept(response);

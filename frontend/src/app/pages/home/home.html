@@ -34,7 +34,7 @@
     </div>
   </div>
   <dl class="hero-facts" fmReveal="3">
-    <div><dt class="num">{{ ps.all().length }}</dt><dd>sản phẩm tươi và khô</dd></div>
+    <div><dt class="num">{{ ps.all().length || '…' }}</dt><dd>sản phẩm tươi và khô</dd></div>
     <div><dt class="num">12</dt><dd>cửa hàng tại TP.HCM</dd></div>
     <div><dt>Miễn phí</dt><dd>giao cho đơn từ 300.000&nbsp;đ</dd></div>
   </dl>
@@ -163,6 +163,9 @@
           <fm-add-control [product]="row.p" />
         </div>
       </li>
+    } @empty {
+      <!-- Giá chưa về (server đang khởi động): giữ chỗ cho bốn thẻ -->
+      @for (i of [1, 2, 3, 4]; track i) { <li aria-hidden="true"><span class="skel" style="width:70%;height:26px"></span><span class="pic"><span class="skel" style="width:60%;height:80%"></span></span><span class="skel" style="width:85%;height:46px"></span></li> }
     }
   </ul></div>
   <p class="board-note small">Hàng cân ký tính theo cân thực tế lúc soạn đơn. Giá đã gồm VAT.</p>

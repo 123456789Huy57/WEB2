@@ -137,6 +137,7 @@ import { DataService } from '../../core/data.service';
 })
 export class Stores {
   protected data = inject(DataService);
+  constructor() { void this.data.loadExtras(); }
   /** Số cửa hàng và giờ mở cửa lấy từ /api/stores, có giá trị dự phòng khi dữ liệu chưa tải xong */
   protected storeCount = computed(() => this.data.stores().length || 12);
   protected hours = computed(() => this.data.stores()[0]?.hours.replace(/\s/g, '') ?? '7:00–22:00');

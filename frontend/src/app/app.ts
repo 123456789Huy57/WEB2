@@ -7,25 +7,25 @@ import { Header } from './layout/header';
 import { Footer } from './layout/footer';
 import { CartDrawer } from './shared/cart-drawer';
 import { ConfirmDialog } from './shared/confirm-dialog';
+import { PageSkeleton } from './shared/page-skeleton';
 import { ToastService } from './core/toast.service';
 import { DataService } from './core/data.service';
 
 @Component({
   selector: 'fm-root',
-  imports: [RouterOutlet, Header, Footer, CartDrawer, ConfirmDialog],
+  imports: [RouterOutlet, Header, Footer, CartDrawer, ConfirmDialog, PageSkeleton],
   template: `
     <div class="route-bar" [class.on]="navigating()" aria-hidden="true"></div>
     @if (!isAdmin()) {
-      <p class="notice">Miễn phí giao cho đơn từ 300.000 đ · Đặt trước 16:00, nhận hàng trong 1–2 giờ</p>
+      <!-- Server Render ngủ khi không có khách: đổi chữ ngay trên thanh này để trang bên dưới không bị đẩy xuống -->
+      <p class="notice" [class.wait]="data.waking()" role="status">{{ data.waking() ? 'Server đang khởi động, chờ khoảng một phút. Trang sẽ tự hiện khi sẵn sàng.' : 'Miễn phí giao cho đơn từ 300.000 đ · Đặt trước 16:00, nhận hàng trong 1–2 giờ' }}</p>
       <fm-header />
     }
-    <main>
+    <main [class.opening]="!routed()">
       @if (data.error()) {
-        <section class="band empty"><p class="h3">{{ data.error() }}</p></section>
+        <section class="band"><div class="empty"><p class="h3">{{ data.error() }}</p><button class="btn btn-forest" type="button" (click)="reload()">Tải lại trang</button></div></section>
       } @else {
-        @if (data.waking()) {
-          <section class="band empty" role="status"><p class="h3">Server đang khởi động, bạn chờ khoảng một phút nhé. Trang sẽ tự hiện khi sẵn sàng.</p></section>
-        }
+        @if (!routed() && firstPath !== '/') { <fm-page-skeleton [path]="firstPath" /> }
         <router-outlet />
       }
     </main>
@@ -49,14 +49,17 @@ import { DataService } from './core/data.service';
 export class App {
   protected toast = inject(ToastService);
   protected data = inject(DataService);
-  /** Khu quản trị có khung riêng, không dùng header/footer của cửa hàng */
+  protected firstPath = location.pathname;
+  /** Trang đầu tiên đã mở xong chưa. Chưa thì hiện khung chờ (trang chủ không chờ dữ liệu, chỉ giữ chỗ để footer không nhảy) */
+  protected routed = signal(false);
+  protected reload(): void { location.reload(); }
   /** Thanh mảnh trên đầu trang khi chuyển trang chậm hơn 120 ms (tải code trang, chờ dữ liệu) thay cho vòng xoay */
   protected navigating = signal(false);
   constructor() {
     let t: ReturnType<typeof setTimeout> | undefined;
     inject(Router).events.subscribe(e => {
       if (e instanceof NavigationStart) { clearTimeout(t); t = setTimeout(() => this.navigating.set(true), 120); }
-      else if (e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError) { clearTimeout(t); this.navigating.set(false); }
+      else if (e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError) { clearTimeout(t); this.navigating.set(false); if (!(e instanceof NavigationCancel)) this.routed.set(true); }
     });
     // Cuộn khi chuyển trang, thay cho scrollPositionRestoration của router:
     // Back/Forward về đúng chỗ cũ, có #mục thì nhảy tới mục, sang trang khác thì lên đầu.
@@ -74,5 +77,6 @@ export class App {
       else if (!samePage) vs.scrollToPosition([0, 0]);
     });
   }
+  /** Khu quản trị có khung riêng, không dùng header/footer của cửa hàng */
   protected isAdmin = toSignal(inject(Router).events.pipe(filter(e => e instanceof NavigationEnd), map(e => (e as NavigationEnd).urlAfterRedirects.startsWith('/admin'))), { initialValue: location.pathname.startsWith('/admin') });
 }
