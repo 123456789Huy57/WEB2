@@ -1,9 +1,23 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, forkJoin, of } from 'rxjs';
 import { Category, Ingredient, IngredientProductMap, Product, Recipe, Store, User, Voucher } from './models';
 import { store } from './storage';
 import { cdnImage } from './cdn-image';
+
+/** Server miễn phí ngủ khi không có khách, lần gọi đầu có thể mất gần một phút: chờ rồi gọi lại thay vì báo lỗi ngay.
+ *  Chỉ thử lại khi mất kết nối, 429 hoặc 502–504 (cổng chưa nối được tới server). Lỗi 500 là lỗi thật nên báo luôn. */
+const RETRY_DELAYS = [2000, 4000, 6000, 8000, 10000, 12000, 15000, 15000];
+const isWaking = (e: unknown) => e instanceof HttpErrorResponse && [0, 429, 502, 503, 504].includes(e.status);
+async function untilAwake<T>(run: () => Promise<T>, onWait: () => void = () => {}): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await run(); } catch (e) {
+      if (i >= RETRY_DELAYS.length || !isWaking(e)) throw e;
+      onWait();
+      await new Promise(r => setTimeout(r, RETRY_DELAYS[i]));
+    }
+  }
+}
 
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
 @Injectable({ providedIn: 'root' })
@@ -18,17 +32,19 @@ export class DataService {
   readonly stores = signal<Store[]>([]);
   readonly users = signal<User[]>([]);
   readonly error = signal('');
+  /** Đang chờ server thức dậy: hiện thông báo phía trên trang, không thay nội dung trang */
+  readonly waking = signal(false);
 
   /** Dữ liệu Meal Planner và cửa hàng: nạp nền sau khi trang đã hiện, chỉ một lần (signal tự cập nhật giao diện khi có). */
   private extras: Promise<void> | null = null;
   loadExtras(force = false): Promise<void> {
     if (this.extras && !force) return this.extras;
-    this.extras = firstValueFrom(forkJoin({
+    this.extras = untilAwake(() => firstValueFrom(forkJoin({
       recipes: this.http.get<Recipe[]>('/api/recipes'),
       ingredients: this.http.get<Ingredient[]>('/api/ingredients'),
       map: this.http.get<IngredientProductMap>('/api/ingredient-products'),
       stores: this.http.get<Store[]>('/api/stores'),
-    })).then(d => {
+    }))).then(d => {
       this.recipes.set(d.recipes.filter(r => r.isActive !== false).map(r => ({ ...r, imageUrl: cdnImage(r.imageUrl, 600) })));
       this.ingredients.set(d.ingredients.filter(i => i.isActive !== false).map(i => ({ ...i, imageUrl: cdnImage(i.imageUrl, 300) })));
       this.ingredientMap.set(d.map); this.stores.set(d.stores);
@@ -49,13 +65,14 @@ export class DataService {
     this.error.set('');
     this.users.set([]);
     void this.loadExtras();
+    const slow = setTimeout(() => this.waking.set(true), 8000); // server treo chứ chưa báo lỗi
     try {
-      const d = await firstValueFrom(forkJoin({
+      const d = await untilAwake(() => firstValueFrom(forkJoin({
         products: this.http.get<Product[]>(admin ? '/api/admin/products' : '/api/products'),
         categories: this.http.get<Category[]>(admin ? '/api/admin/categories' : '/api/categories'),
         vouchers: this.http.get<Voucher[]>(admin ? '/api/admin/vouchers' : '/api/vouchers'),
         users: admin ? this.http.get<Page<User>>('/api/admin/users?pageSize=100') : of(null)
-      }));
+      })), () => this.waking.set(true));
       this.products.set(d.products);
       this.categories.set(d.categories);
       this.vouchers.set(d.vouchers);
@@ -71,8 +88,8 @@ export class DataService {
       store.remove('db.products');
     } catch (error) {
       this.products.set([]); this.categories.set([]); this.users.set([]);
-      this.error.set('Không tải được dữ liệu. Kiểm tra backend và kết nối MongoDB rồi tải lại trang.');
-    }
+      this.error.set('Chưa tải được sản phẩm. Bạn tải lại trang sau ít phút nhé.');
+    } finally { clearTimeout(slow); this.waking.set(false); }
   }
   async saveProduct(p: Product): Promise<void> {
     const fields: (keyof Product)[] = ['name', 'slug', 'brand', 'category', 'subcategory', 'description', 'price', 'sale_price', 'unit', 'image_url', 'gallery', 'origin', 'badges', 'nutrition', 'netWeightGram', 'unitWeightGram', 'sellUnit', 'tags', 'active'];

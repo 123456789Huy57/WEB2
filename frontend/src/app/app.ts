@@ -23,6 +23,9 @@ import { DataService } from './core/data.service';
       @if (data.error()) {
         <section class="band empty"><p class="h3">{{ data.error() }}</p></section>
       } @else {
+        @if (data.waking()) {
+          <section class="band empty" role="status"><p class="h3">Server đang khởi động, bạn chờ khoảng một phút nhé. Trang sẽ tự hiện khi sẵn sàng.</p></section>
+        }
         <router-outlet />
       }
     </main>

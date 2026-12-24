@@ -18,8 +18,12 @@ export const appConfig: ApplicationConfig = {
       // Chỉ chờ khôi phục đăng nhập (một request nhỏ, các guard cần). Catalog tải song song và KHÔNG chặn:
       // trang chủ hiện ngay, các trang cần sản phẩm chờ qua dataGuard. Admin cần bản catalog đầy đủ
       // (cả sản phẩm ẩn) nên tải bản admin khi biết vai trò.
-      void data.load(false);
-      return auth.restore().catch(() => {}).then(() => { if (auth.isAdmin()) void data.load(true); });
+      const session = () => auth.restore().then(() => { if (auth.isAdmin()) void data.load(true); });
+      const catalog = data.load(false);
+      // Server đang ngủ thì request đăng nhập treo hoặc lỗi: không giữ màn hình chờ quá 8 giây (để hiện thông báo
+      // "Server đang khởi động"), và khi catalog đã về mà chưa có phiên thì khôi phục lại lần nữa.
+      void catalog.then(() => (auth.csrfToken() ? undefined : session())).catch(() => {});
+      return Promise.race([session().catch(() => {}), new Promise<void>(done => setTimeout(done, 8000))]);
     })
   ]
 };
