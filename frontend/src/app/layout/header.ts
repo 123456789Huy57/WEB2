@@ -1,7 +1,6 @@
 import { Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { ViewportScroller } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CartService } from '../core/cart.service';
 import { AuthService } from '../core/auth.service';
@@ -12,16 +11,16 @@ import { ImgFallbackDirective } from '../shared/img-fallback.directive';
 
 @Component({
   selector: 'fm-header',
-  imports: [RouterLink, RouterLinkActive, FormsModule, VndPipe, ImgFallbackDirective],
-  host: { class: 'header band', '[class.compact]': 'compact()', '[style.--nav-h]': 'navH() + "px"' },
+  imports: [RouterLink, RouterLinkActive, VndPipe, ImgFallbackDirective],
+  host: { class: 'header band', role: 'banner', '[class.compact]': 'compact()', '[style.--nav-h]': 'navH() + "px"' },
   template: `
     <div class="h-row">
       <a class="logo" routerLink="/">FreshMart</a>
-      <form class="search" role="search" (ngSubmit)="search()" (focusout)="blur($event)" (keydown.escape)="open.set(false)">
+      <form class="search" role="search" (submit)="$event.preventDefault(); search()" (focusout)="blur($event)" (keydown.escape)="open.set(false)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
         <label class="sr" for="q">Tìm sản phẩm</label>
         <input id="q" name="q" type="search" role="combobox" placeholder="Tìm rau, thịt, cá, trái cây…" autocomplete="off" aria-controls="q-list" aria-autocomplete="list" [attr.aria-expanded]="open() && term().length > 1"
-          [ngModel]="term()" (ngModelChange)="term.set($event); open.set(true)" (focus)="open.set(true)">
+          [value]="term()" (input)="typed($event)" (compositionend)="typed($event)" (focus)="open.set(true)">
         @if (open() && term().trim().length > 1) {
           <div class="sugg" id="q-list" role="listbox" aria-label="Gợi ý sản phẩm">
             @for (p of hits().slice(0, 6); track p.id) {
@@ -86,23 +85,29 @@ export class Header {
   ];
 
   constructor() {
-    let first = true;
-    effect(() => { this.cart.bumps(); if (first) { first = false; return; } this.bump.set(true); });
+    // Số trên biểu tượng giỏ nảy nhẹ khi SỐ MÓN đổi. Bấm +/− liên tục trên cùng một món thì không nảy.
+    let last: number | null = null;
+    effect(() => {
+      const n = this.cart.count();
+      if (this.cart.status() === 'loading') return;
+      if (last !== null && n !== last) this.bump.set(true);
+      last = n;
+    });
     // Ô tìm kiếm hiển thị đúng từ khóa đang xem ở trang Sản phẩm
     // Header bị gỡ khi vào /admin và tạo lại khi quay ra, nên phải hủy đăng ký theo component
     this.router.events.pipe(takeUntilDestroyed()).subscribe(e => {
       if (e instanceof NavigationEnd) { this.term.set(this.router.parseUrl(e.urlAfterRedirects).queryParams['q'] ?? ''); this.open.set(false); }
     });
     // Cuộn xuống quá 240px thì ẩn hàng menu quầy, cuộn lên thì hiện lại
-    let last = 0;
+    let lastY = 0;
     const onScroll = () => {
       const y = window.scrollY;
-      if (Math.abs(y - last) <= 8) return;
-      const hide = y > 240 && y > last;
+      if (Math.abs(y - lastY) <= 8) return;
+      const hide = y > 240 && y > lastY;
       // Chỉ đo chiều cao menu lúc chuyển sang thu gọn, không đo ở mọi lần cuộn
       if (hide && !this.compact()) this.navH.set(this.navEl().nativeElement.offsetHeight);
       if (hide !== this.compact()) this.compact.set(hide);
-      last = y;
+      lastY = y;
     };
     // Nghe cuộn NGOÀI vùng theo dõi của Angular: nếu không, mỗi sự kiện cuộn (hàng chục lần/giây) bắt Angular kiểm tra
     // lại toàn bộ giao diện → cuộn giật. Signal compact/navH tự báo Angular cập nhật đúng lúc giá trị đổi.
@@ -123,6 +128,11 @@ export class Header {
     ro.observe(host);
     queueMicrotask(() => { const n = document.querySelector('.notice'); if (n) ro.observe(n); measure(); });
     inject(DestroyRef).onDestroy(() => { window.removeEventListener('scroll', onScroll); ro.disconnect(); root.style.removeProperty('--chrome-h'); root.style.removeProperty('--header-real'); });
+  }
+  /** Bộ gõ tiếng Việt đang ghép dấu (isComposing) thì chờ ghép xong mới tìm */
+  protected typed(e: Event): void {
+    if ((e as InputEvent).isComposing) return;
+    this.term.set((e.target as HTMLInputElement).value); this.open.set(true);
   }
   search(): void {
     const q = this.term().trim();

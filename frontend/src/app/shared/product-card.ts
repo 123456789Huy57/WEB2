@@ -22,7 +22,7 @@ import { ToastService } from '../core/toast.service';
   template: `
     <div class="ph-wrap">
       <a class="ph" [routerLink]="['/san-pham', p().slug || p().id]" tabindex="-1" aria-hidden="true" (click)="morph($event)">
-        <img [fmImg]="name()" [src]="ps.img(p())" [alt]="name()" loading="lazy">
+        <img [fmImg]="name()" [attr.loading]="eager() ? 'eager' : 'lazy'" [attr.fetchpriority]="eager() ? 'high' : null" [src]="ps.img(p())" [alt]="name()">
       </a>
       <button class="p-wish" type="button" [attr.aria-pressed]="wished()" [attr.aria-label]="wished() ? 'Bỏ ' + name() + ' khỏi yêu thích' : 'Lưu ' + name() + ' vào yêu thích'" (click)="toggleWish()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
@@ -41,6 +41,8 @@ import { ToastService } from '../core/toast.service';
 })
 export class ProductCard {
   readonly p = input.required<Product>({ alias: 'product' });
+  /** Thẻ nằm ngay màn hình đầu: tải ảnh luôn, không đợi trình duyệt tính bố cục xong mới tải (lazy) */
+  readonly eager = input(false);
   protected ps = inject(ProductService);
   /** Rê chuột vào là tải sẵn mô tả, bộ ảnh: bấm vào trang chi tiết hiện đủ ngay */
   protected prefetch(): void { void this.ps.loadDetail(this.p().id); }
