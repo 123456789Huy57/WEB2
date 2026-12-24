@@ -3,6 +3,10 @@ import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { OrderService, OrderView, ORDER_STATUS, PAYMENT_LABEL, isPrepaid, STATUS_FLOW } from '../core/order.service';
 import { ProductService } from '../core/product.service';
+import { ToastService } from '../core/toast.service';
+import { UiService } from '../core/ui.service';
+import { apiMessage } from '../core/auth.service';
+import { reorderMessage } from '../core/cart-rules';
 import { VndPipe } from './vnd.pipe';
 import { ImgFallbackDirective } from './img-fallback.directive';
 
@@ -54,14 +58,13 @@ import { ImgFallbackDirective } from './img-fallback.directive';
         @if (orders.canCancel(o())) {
           <button class="btn btn-paper btn-sm" type="button" (click)="cancel.emit(o())">Hủy đơn</button>
         }
-        <button class="btn btn-forest btn-sm" type="button" (click)="again.emit(o())">Mua lại</button>
+        <button class="btn btn-forest btn-sm" type="button" [disabled]="busy()" (click)="buyAgain()">{{ busy() ? 'Đang thêm…' : 'Mua lại' }}</button>
       </div>
     </div>
   `
 })
 export class OrderCard {
   readonly o = input.required<OrderView>({ alias: 'order' });
-  readonly again = output<OrderView>();
   readonly cancel = output<OrderView>();
   protected ps = inject(ProductService);
   protected orders = inject(OrderService);
@@ -70,6 +73,21 @@ export class OrderCard {
   protected prepaid = isPrepaid;
   protected flow = STATUS_FLOW;
   protected open = signal(false);
+  protected busy = signal(false);
+  private toast = inject(ToastService);
+  private ui = inject(UiService);
   protected stepIndex = computed(() => STATUS_FLOW.indexOf(this.o().status));
+  /** Mua lại cả đơn theo giá và tồn kho hiện tại; món nào không thêm được thì nêu tên */
+  protected async buyAgain(): Promise<void> {
+    if (this.busy()) return; // server cộng dồn vào giỏ: bấm hai lần liền là thành hai lần hàng
+    this.busy.set(true);
+    try {
+      const o = this.o(), skipped = await this.orders.reorder(o);
+      const open = { label: 'Xem giỏ', run: () => this.ui.openCart() };
+      if (skipped.length) this.toast.show(reorderMessage(o.items.length, skipped), { action: skipped.length < o.items.length ? open : undefined, duration: 7000 });
+      else this.toast.success(reorderMessage(o.items.length, skipped), open);
+    } catch (error) { this.toast.error(apiMessage(error)); }
+    finally { this.busy.set(false); }
+  }
   protected async pay(): Promise<void> { try { await this.orders.pay(this.o()); } catch { /* lỗi đã hiện ở trang */ } }
 }

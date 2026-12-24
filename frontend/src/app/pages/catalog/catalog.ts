@@ -1,7 +1,9 @@
-import { Component, DestroyRef, ViewEncapsulation, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, Injector, ViewEncapsulation, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { ProductService } from '../../core/product.service';
+import { AuthService } from '../../core/auth.service';
+import { OrderService } from '../../core/order.service';
 import { Product } from '../../core/models';
 import { ProductCard } from '../../shared/product-card';
 
@@ -24,7 +26,14 @@ export class Catalog {
   readonly q = input<string>();
   /** Loại hàng trong quầy: /san-pham?c=meat&loai=meat-pork */
   readonly loai = input<string>();
+  /** /san-pham?mua=1: chỉ các món khách đã mua, món mua nhiều lần đứng trước */
+  readonly mua = input<string>();
   protected ps = inject(ProductService);
+  protected auth = inject(AuthService);
+  /** Danh sách đơn chỉ tải khi khách đã đăng nhập, và tải lúc rảnh để không tranh băng thông với ảnh sản phẩm */
+  protected orders = signal<OrderService | null>(null);
+  protected bought = computed(() => this.orders()?.bought() ?? []);
+  protected orderStatus = computed(() => this.orders()?.status() ?? 'loading');
   private router = inject(Router);
   private titleSvc = inject(Title);
 
@@ -66,13 +75,13 @@ export class Catalog {
   ];
 
   protected cat = computed(() => this.ps.category(this.c()));
-  protected title = computed(() => this.sub() ? this.subName() : this.cat() ? this.ps.catName(this.cat()) : this.q() ? `Kết quả cho “${this.q()}”` : 'Tất cả quầy');
-  protected crumb = computed(() => this.cat() ? this.ps.catName(this.cat()) : this.q() ? 'Tìm kiếm' : 'Tất cả quầy');
+  protected title = computed(() => this.mua() ? 'Món bạn đã mua' : this.sub() ? this.subName() : this.cat() ? this.ps.catName(this.cat()) : this.q() ? `Kết quả cho “${this.q()}”` : 'Tất cả quầy');
+  protected crumb = computed(() => this.mua() ? 'Món đã mua' : this.cat() ? this.ps.catName(this.cat()) : this.q() ? 'Tìm kiếm' : 'Tất cả quầy');
   protected subName = computed(() => this.cat()?.subcategories.find(s => s.id === this.sub())?.name ?? '');
-  protected desc = computed(() => this.cat()?.description ?? (this.q() ? `Tìm trong ${this.ps.all().length} sản phẩm theo tên, quầy và thương hiệu.` : `${this.ps.all().length} sản phẩm tươi và khô, giao trong 1–2 giờ ở nội thành TP.HCM.`));
+  protected desc = computed(() => this.mua() ? 'Món bạn mua nhiều lần đứng trước. Giá và tồn kho là của hôm nay.' : this.cat()?.description ?? (this.q() ? `Tìm trong ${this.ps.all().length} sản phẩm theo tên, quầy và thương hiệu.` : `${this.ps.all().length} sản phẩm tươi và khô, giao trong 1–2 giờ ở nội thành TP.HCM.`));
 
   protected results = computed(() => {
-    let r: Product[] = this.q() ? this.ps.search(this.q()!) : [...this.ps.all()];
+    let r: Product[] = this.mua() ? [...this.bought()] : this.q() ? this.ps.search(this.q()!) : [...this.ps.all()];
     const c = this.cat()?.id;
     if (c) r = r.filter(p => p.category === c);
     if (this.sub()) r = r.filter(p => p.subcategory === this.sub());
@@ -86,6 +95,7 @@ export class Catalog {
       desc: (a, b) => this.ps.price(b) - this.ps.price(a),
       off: (a, b) => this.ps.off(b) - this.ps.off(a)
     };
+    if (this.mua() && this.sort() === 'pop') return r; // đã xếp theo số lần mua
     return r.sort(by[this.sort()]);
   });
   protected shown = computed(() => this.results().slice(0, this.limit()));
@@ -106,8 +116,15 @@ export class Catalog {
     });
     // Quay lại danh sách đã xem: khôi phục số sản phẩm đã mở + bộ lọc (trình duyệt sẽ cuộn về đúng vị trí cũ).
     // Đổi quầy hoặc từ khóa thì bỏ lọc "Loại" và quay về 12 sản phẩm đầu.
-    const key = () => `${this.c() ?? ''}|${this.q() ?? ''}|${this.loai() ?? ''}`;
+    const key = () => `${this.c() ?? ''}|${this.q() ?? ''}|${this.loai() ?? ''}|${this.mua() ?? ''}`;
     let restoring = true;
+    const injector = inject(Injector);
+    const loadOrders = () => { if (!this.orders()) this.orders.set(injector.get(OrderService)); };
+    effect(() => {
+      if (!this.auth.user()) return;
+      const now = !!this.mua();
+      untracked(() => { if (now) loadOrders(); else setTimeout(loadOrders, 1200); });
+    });
     effect(() => {
       const saved = remembered.get(key());
       untracked(() => {

@@ -60,10 +60,13 @@
     <div class="cat-bar">
       <p id="count" class="num" aria-live="polite">{{ results().length }} sản phẩm</p>
       <div class="cat-bar-r">
+        @if (bought().length || mua()) {
+          <a class="btn btn-stone btn-sm f-mua" routerLink="/san-pham" [queryParams]="mua() ? {} : { mua: 1 }" [class.on]="mua()" [attr.aria-current]="mua() ? 'page' : null">Đã mua@if (bought().length) { <span class="num">{{ bought().length }}</span> }</a>
+        }
         <button class="btn btn-stone btn-sm f-open" type="button" (click)="filtersOpen.set(!filtersOpen())">{{ filtersOpen() ? 'Ẩn bộ lọc' : 'Bộ lọc' }}</button>
         <label class="sr" for="sort">Sắp xếp</label>
         <select id="sort" class="sort" [value]="sort()" (change)="sort.set($any($event.target).value)">
-          <option value="pop">Bán chạy nhất</option>
+          <option value="pop">{{ mua() ? 'Mua nhiều nhất' : 'Bán chạy nhất' }}</option>
           <option value="new">Mới nhất</option>
           <option value="asc">Giá thấp đến cao</option>
           <option value="desc">Giá cao đến thấp</option>
@@ -81,14 +84,24 @@
     }
     <h2 class="sr">Danh sách sản phẩm</h2>
     <div class="p-grid cat-grid">
-      @for (p of shown(); track p.id) {
-        <fm-product-card [product]="p" />
+      @for (p of shown(); track p.id; let i = $index) {
+        <fm-product-card [product]="p" [eager]="i < 3" />
       } @empty {
+        @if (mua() && !auth.user()) {
+          <div class="empty cat-empty"><p class="h3">Đăng nhập để xem món đã mua.</p><a class="btn btn-forest" routerLink="/dang-nhap" [queryParams]="{ next: '/san-pham?mua=1' }">Đăng nhập</a></div>
+        } @else if (mua() && orderStatus() === 'loading') {
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skel-card" aria-hidden="true"><span class="skel img"></span><span class="skel t"></span><span class="skel p"></span></div> }
+        } @else if (mua() && orderStatus() === 'error') {
+          <div class="empty cat-empty"><p class="h3">Chưa tải được đơn hàng cũ.</p><button class="btn btn-forest" type="button" (click)="orders()?.reload()">Thử lại</button></div>
+        } @else if (mua() && !bought().length) {
+          <div class="empty cat-empty"><p class="h3">Bạn chưa mua món nào.</p><p class="muted">Sau đơn đầu tiên, các món đã mua sẽ nằm ở đây để lần sau thêm vào giỏ nhanh hơn.</p><a class="btn btn-forest" routerLink="/san-pham">Xem tất cả quầy</a></div>
+        } @else {
         <div class="empty cat-empty">
           <p class="h3">Chưa có sản phẩm khớp bộ lọc này.</p>
           <p class="muted">Thử bỏ bớt điều kiện hoặc tìm bằng tên gọi khác, ví dụ “ba rọi” thay cho “thịt ba chỉ”.</p>
           <button class="btn btn-forest" type="button" (click)="clear('all')">Xóa bộ lọc</button>
         </div>
+        }
       }
     </div>
     @if (results().length) {

@@ -27,6 +27,10 @@
 .cat-bar-r { display: flex; gap: 8px; align-items: center; }
 .sort { height: 40px; border-radius: var(--r); border: 0; background: var(--stone); padding: 0 16px; font-size: 15px; }
 .f-open { display: none; }
+.f-mua { gap: 8px; margin-right: auto; }
+.f-mua .num { color: var(--muted); }
+.f-mua.on { background: var(--ink); color: var(--cream); }
+.f-mua.on .num { color: var(--on-ink-muted); }
 .active-f { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
 .active-f:empty { display: none; }
 .active-f .chip { background: var(--stone); border-color: var(--stone); }
@@ -43,7 +47,7 @@
   .cat-side { order: 0; }
 }
 @media (max-width: 640px) { .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } #count { font-size: var(--t-small); white-space: nowrap; } }
-@media (max-width: 640px) { .cat-bar { flex-wrap: wrap; gap: 10px; } .cat-bar-r { flex: 1; justify-content: flex-end; } .sort { min-width: 0; max-width: 190px; } }
+@media (max-width: 640px) { .cat-bar { flex-wrap: wrap; gap: 10px; } .cat-bar-r { flex: 1 1 300px; min-width: 0; justify-content: flex-end; } .sort { flex: 0 1 190px; min-width: 0; } }
 
 /* Loại hàng: quầy đang chọn mở ngay bên dưới; quầy khác hiện bảng bên phải khi rê chuột */
 .cat-list > li { position: relative; }

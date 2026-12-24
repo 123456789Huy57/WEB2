@@ -11,13 +11,19 @@
   <div class="acc-body">
     @switch (tab()) {
       @case ('orders') {
+        @if (orderSvc.status() === 'loading') {
+          <div class="orders" role="status" aria-label="Đang tải đơn hàng">@for (i of [1, 2, 3]; track i) { <span class="skel" style="height:190px"></span> }</div>
+        } @else if (orderSvc.status() === 'error') {
+          <div class="empty"><p class="h3">Chưa tải được đơn hàng.</p><button class="btn btn-forest" type="button" (click)="orderSvc.reload()">Thử lại</button></div>
+        } @else {
         <div class="orders">
           @for (o of orders(); track o.orderCode) {
-            <fm-order-card [order]="o" (again)="buyAgain($event)" (cancel)="cancelOrder($event)" />
+            <fm-order-card [order]="o" (cancel)="cancelOrder($event)" />
           } @empty {
             <div class="empty"><p class="h3">Bạn chưa có đơn hàng nào.</p><p class="muted">Đơn đặt khi đã đăng nhập sẽ hiện ở đây, kèm tiến trình giao hàng.</p><a class="btn btn-forest" routerLink="/san-pham">Đi chợ ngay</a></div>
           }
         </div>
+        }
       }
       @case ('wish') {
         <div class="p-grid acc-grid">

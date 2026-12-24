@@ -3,7 +3,6 @@ import { apiMessage } from '../../core/auth.service';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { OrderService, OrderView } from '../../core/order.service';
-import { CartService } from '../../core/cart.service';
 import { ToastService } from '../../core/toast.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { OrderCard } from '../../shared/order-card';
@@ -33,7 +32,7 @@ import { OrderCard } from '../../shared/order-card';
       </form>
       <div>
         @if (found(); as o) {
-          <fm-order-card [order]="o" (again)="again($event)" (cancel)="cancel($event)" />
+          <fm-order-card [order]="o" (cancel)="cancel($event)" />
         }
       </div>
     </section>
@@ -43,7 +42,6 @@ export class OrderLookup {
   readonly ma = input<string>();
   readonly sdt = input<string>();
   private orders = inject(OrderService);
-  private cart = inject(CartService);
   private toast = inject(ToastService);
   private cf = inject(ConfirmService);
   protected code = '';
@@ -59,10 +57,6 @@ export class OrderLookup {
     const o = this.orders.lookup(this.code);
     this.err.set(o ? '' : 'Không tìm thấy đơn này trong tài khoản của bạn. Kiểm tra lại mã đơn giúp mình nhé.');
     this.foundCode.set(o?.orderCode ?? '');
-  }
-  protected async again(o: OrderView): Promise<void> {
-    try { const skipped = await this.orders.reorder(o); this.toast.show(skipped.length ? `Đã thêm ${o.lines.length - skipped.length}/${o.lines.length} sản phẩm` : `Đã thêm sản phẩm của đơn ${o.orderCode} vào giỏ`); }
-    catch (error) { this.toast.show(apiMessage(error)); }
   }
   protected async cancel(o: OrderView): Promise<void> {
     if (!(await this.cf.ask('Hủy đơn hàng?', `Đơn ${o.orderCode} sẽ bị hủy và hàng được trả lại kho.`, 'Hủy đơn'))) return;
