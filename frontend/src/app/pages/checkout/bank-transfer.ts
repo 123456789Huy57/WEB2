@@ -97,7 +97,8 @@ export class BankTransfer {
     effect(() => {
       const o = this.ma() ? this.orders.lookup(this.ma()!) : undefined;
       if (o && !this.orderId) untracked(() => void this.start(o));
-      else if (!o && !this.orders.loading() && this.orders.mine().length && this.state() === 'loading') untracked(() => this.fail('Không tìm thấy đơn này trong tài khoản của bạn.'));
+      else if (!o && this.orders.status() === 'ready' && !this.orders.loading() && this.state() === 'loading') untracked(() => this.fail('Không tìm thấy đơn này trong tài khoản của bạn.'));
+      else if (this.orders.status() === 'error' && this.state() === 'loading') untracked(() => this.fail('Chưa tải được đơn hàng. Bạn tải lại trang giúp mình nhé.'));
     });
   }
 

@@ -5,7 +5,9 @@ import { ProductService } from './product.service';
 import { VoucherService } from './voucher.service';
 import { AuthService, apiMessage } from './auth.service';
 import { ToastService } from './toast.service';
-import { Product, ServerCart } from './models';
+import { untilAwake } from './data.service';
+import { fixedQuantity, floorToStep } from './cart-rules';
+import { CartIssue, Product, ServerCart } from './models';
 import { store } from './storage';
 
 export const FREE_SHIP_FROM = 300000;
@@ -31,10 +33,15 @@ export class CartService {
   private inflight = 0;
   private failed = false;
 
-  /** Tăng mỗi lần giỏ thay đổi để header chạy hiệu ứng nảy số */
-  readonly bumps = signal(0);
+  /** loading: chưa biết giỏ có gì (giao diện hiện khung chờ, không hiện "giỏ trống"); error: thử hết cách vẫn chưa tải được */
+  readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   /** Sản phẩm trong giỏ vừa hết hàng / ngừng bán / sai số lượng: khách cần sửa trước khi đặt */
   readonly issues = computed(() => this.server()?.issues ?? []);
+  /** Các dòng lỗi kèm tên món và số lượng còn mua được. Server tách những dòng này khỏi `items`, nên phải hiện riêng cho khách sửa. */
+  readonly problems = computed(() => this.issues().map(i => {
+    const p = this.products.get(i.productId);
+    return { issue: i, p, name: p ? this.products.shortName(p) : 'Một món đã ngừng bán', keep: p ? fixedQuantity(i, i.step ?? this.products.step(p)) : 0 };
+  }));
   readonly lines = computed(() => (this.server()?.items ?? []).map(i => ({ p: this.products.get(i.productId) ?? fallback(i), qty: i.quantity })));
   readonly count = computed(() => this.lines().length);
   readonly voucherCode = this.voucher.asReadonly();
@@ -57,7 +64,16 @@ export class CartService {
 
   qty(id: string): number { return this.server()?.items.find(i => i.productId === id)?.quantity ?? 0; }
 
-  load(): Promise<void> { return this.run(() => this.http.get<ServerCart>('/api/cart')); }
+  /** Chờ phiên đăng nhập trước: giỏ nằm trong phiên. Server đang ngủ thì thử lại, không báo lỗi ngay. */
+  load(): Promise<void> {
+    return this.run(() => this.auth.ready().then(() => untilAwake(() => firstValueFrom(this.http.get<ServerCart>('/api/cart')))));
+  }
+
+  /** Sửa một dòng lỗi: hạ về số còn mua được, hoặc bỏ khỏi giỏ nếu không còn */
+  resolve(issue: CartIssue, keep: number): Promise<void> {
+    const url = `/api/cart/items/${issue.productId}`;
+    return this.run(() => keep > 0 ? this.http.patch<ServerCart>(url, { quantity: keep }) : this.http.delete<ServerCart>(url));
+  }
 
   /** Đặt số lượng tuyệt đối; 0 là bỏ khỏi giỏ. Tự giới hạn theo tồn kho và bước mua. */
   set(id: string, qty: number): Promise<void> {
@@ -125,8 +141,7 @@ export class CartService {
 
   private fit(p: Product | undefined, qty: number): number {
     if (!p) return Math.max(0, qty);
-    const step = this.products.step(p);
-    return Math.max(0, Math.floor(Math.min(qty, p.stock) / step + 1e-9) * step);
+    return floorToStep(Math.min(qty, p.stock), this.products.step(p));
   }
 
   /** Đổi giỏ trên màn hình ngay theo giá đang biết (chưa chờ server). Server trả về sẽ thay bằng số chính xác. */
@@ -142,7 +157,6 @@ export class CartService {
     const subtotal = items.reduce((s, i) => s + i.lineTotal, 0);
     const shippingFee = !items.length || subtotal >= FREE_SHIP_FROM ? 0 : SHIP_FEE;
     this.server.set({ ...cart, items, subtotal, shippingFee, total: Math.max(0, subtotal + shippingFee - cart.discount) });
-    this.bumps.update(n => n + 1);
   }
 
   /** Gửi lên server theo hàng đợi. Chỉ lấy kết quả của lệnh cuối cùng để số trên màn hình không nhảy lùi
@@ -164,6 +178,7 @@ export class CartService {
         result = await firstValueFrom(this.http.get<ServerCart>('/api/cart')).catch(() => null);
       }
       if (result) this.server.set(result);
+      this.status.set(this.server() ? 'ready' : 'error');
       await this.requote();
     });
     this.queue = job.catch(() => undefined);

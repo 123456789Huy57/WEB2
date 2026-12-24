@@ -11,6 +11,7 @@ import { AuthService, apiMessage } from '../../core/auth.service';
 import { OrderService, PAYMENT_LABEL } from '../../core/order.service';
 import { ToastService } from '../../core/toast.service';
 import { PaymentMethod, Product } from '../../core/models';
+import { CartIssues } from '../../shared/cart-issues';
 import { VndPipe } from '../../shared/vnd.pipe';
 import { ImgFallbackDirective } from '../../shared/img-fallback.directive';
 
@@ -21,7 +22,7 @@ import { normalizePhone, personNameValidator, phoneMessage, vnPhoneValidator } f
 
 @Component({
   selector: 'fm-checkout',
-  imports: [ReactiveFormsModule, RouterLink, VndPipe, ImgFallbackDirective],
+  imports: [ReactiveFormsModule, RouterLink, VndPipe, ImgFallbackDirective, CartIssues],
   templateUrl: './checkout.html',
   styleUrl: './checkout.css',
   encapsulation: ViewEncapsulation.None
@@ -97,18 +98,28 @@ export class Checkout {
     return c.invalid && (c.touched || this.tried());
   }
 
+  /** Có món vừa hết hàng trong lúc khách điền form: đưa khách tới khung sửa ngay trên trang này, thông tin đã điền vẫn còn */
+  private showIssues(): void {
+    this.toast.show('Có món vừa đổi tồn kho. Sửa rồi bấm Đặt hàng lại.');
+    setTimeout(() => { const box = document.getElementById('cart-issues'); box?.scrollIntoView({ block: 'center' }); box?.focus({ preventScroll: true }); });
+  }
+
   protected async submit(): Promise<void> {
     this.tried.set(true); this.form.markAllAsTouched();
     if (this.form.invalid) {
       // Ô lỗi có thể nằm phía trên, ngoài màn hình: cuộn tới và đặt con trỏ vào ô đầu tiên cần sửa.
-      const first = document.querySelector<HTMLElement>('.checkout [aria-invalid="true"], form [aria-invalid="true"]');
-      first?.scrollIntoView({ behavior: 'smooth', block: 'center' }); first?.focus({ preventScroll: true });
+      // Chờ Angular vẽ xong các ô lỗi rồi mới tìm, nếu không sẽ bỏ sót ô vừa bị đánh dấu.
+      setTimeout(() => {
+        const first = document.querySelector<HTMLElement>('.co-form [aria-invalid="true"]');
+        first?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); first?.focus({ preventScroll: true });
+      });
       this.toast.show('Kiểm tra lại thông tin nhận hàng được đánh dấu đỏ');
       return;
     }
     if (this.sending()) return;
+    this.toast.dismiss(); // thông báo lỗi của lần bấm trước không còn đúng
     if (!this.auth.user()) { this.router.navigate(['/dang-nhap'], { queryParams: { next: '/thanh-toan' } }); return; }
-    if (this.cart.issues().length) { this.toast.show('Giỏ có sản phẩm vừa hết hàng hoặc ngừng bán. Sửa giỏ trước khi đặt.'); this.router.navigateByUrl('/gio-hang'); return; }
+    if (this.cart.issues().length) { this.showIssues(); return; }
     this.sending.set(true);
     try {
       const raw = this.form.getRawValue();
@@ -131,7 +142,7 @@ export class Checkout {
     } catch (error) {
       this.toast.show(apiMessage(error));
       // Giá/tồn kho/voucher vừa đổi: tải lại giỏ để khách thấy số mới rồi bấm lại.
-      if (error instanceof HttpErrorResponse && error.status === 409) { this.orders.resetAttempt(); await this.cart.load(); }
+      if (error instanceof HttpErrorResponse && error.status === 409) { this.orders.resetAttempt(); await this.cart.load(); if (this.cart.issues().length) this.showIssues(); }
       // Khung giờ vừa qua trong lúc khách điền form: tải lại danh sách, giữ khung đang chọn nếu còn.
       if (error instanceof HttpErrorResponse && error.error?.error?.code === 'DELIVERY_SLOT_UNAVAILABLE') { this.orders.resetAttempt(); this.loadSlots(true); }
     } finally { this.sending.set(false); }

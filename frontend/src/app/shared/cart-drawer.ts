@@ -17,7 +17,12 @@ import { ImgFallbackDirective } from './img-fallback.directive';
         <h2 class="h3" id="dr-title">Giỏ hàng @if (cart.count()) { <span class="muted small num">· {{ cart.count() }} sản phẩm</span> }</h2>
         <button class="btn btn-stone round" type="button" aria-label="Đóng giỏ hàng" (click)="dlg.close()">×</button>
       </div>
-      @if (cart.lines().length) {
+      @if (cart.problems().length) {
+        <p class="dr-warn">{{ cart.problems().length }} món vừa đổi tồn kho. <a class="link" routerLink="/gio-hang">Xem và sửa</a></p>
+      }
+      @if (cart.status() === 'loading') {
+        <div class="dr-lines skel-lines" role="status" aria-label="Đang tải giỏ hàng">@for (i of [1, 2, 3]; track i) { <span class="skel" style="height:64px"></span> }</div>
+      } @else if (cart.lines().length) {
         <div class="dr-ship">
           @if (need() > 0) { Mua thêm <b class="num">{{ need() | vnd }}</b> để được miễn phí giao hàng. }
           @else { <b>Đơn của bạn được miễn phí giao hàng.</b> }
@@ -25,7 +30,7 @@ import { ImgFallbackDirective } from './img-fallback.directive';
         </div>
         <ul class="dr-lines">
           @for (l of cart.lines(); track l.p.id) {
-            <li>
+            <li animate.leave="line-out">
               <a class="ph" [routerLink]="['/san-pham', l.p.slug || l.p.id]" tabindex="-1" aria-hidden="true"><img [fmImg]="l.p.name" [src]="ps.img(l.p)" alt=""></a>
               <div>
                 <a class="nm" [routerLink]="['/san-pham', l.p.slug || l.p.id]">{{ ps.shortName(l.p) }}</a>
@@ -42,10 +47,12 @@ import { ImgFallbackDirective } from './img-fallback.directive';
         <div class="dr-foot">
           <div class="row"><span>Tạm tính</span><b class="num">{{ cart.subtotal() | vnd }}</b></div>
           <p class="small muted">Phí giao và mã giảm giá tính ở bước thanh toán.</p>
-          <a class="btn btn-forest" routerLink="/thanh-toan">Thanh toán</a>
+          <a class="btn btn-forest" [routerLink]="cart.problems().length ? '/gio-hang' : '/thanh-toan'">Thanh toán</a>
           <a class="btn btn-paper" routerLink="/gio-hang">Xem giỏ hàng</a>
         </div>
-      } @else {
+      } @else if (cart.status() === 'error') {
+        <div class="dr-empty"><p class="h3">Chưa tải được giỏ hàng.</p><button class="btn btn-forest" type="button" (click)="cart.load()">Thử lại</button></div>
+      } @else if (!cart.problems().length) {
         <div class="dr-empty">
           <p class="h3">Giỏ hàng đang trống.</p>
           <p class="muted">Ghé bảng giá sáng nay hoặc mở Meal Planner để biết hôm nay nấu gì.</p>

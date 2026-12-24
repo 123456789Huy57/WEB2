@@ -8,11 +8,14 @@ import { AuthService } from '../../core/auth.service';
 import { VndPipe } from '../../shared/vnd.pipe';
 import { ImgFallbackDirective } from '../../shared/img-fallback.directive';
 import { ProductCard } from '../../shared/product-card';
+import { CartIssues } from '../../shared/cart-issues';
+import { OrderService } from '../../core/order.service';
+import { Product } from '../../core/models';
 import { Recommendation, RecommendationService } from '../../core/recommendation.service';
 
 @Component({
   selector: 'fm-cart',
-  imports: [RouterLink, VndPipe, ImgFallbackDirective, ProductCard],
+  imports: [RouterLink, VndPipe, ImgFallbackDirective, ProductCard, CartIssues],
   templateUrl: './cart.html',
   styleUrl: './cart.css',
   encapsulation: ViewEncapsulation.None
@@ -25,6 +28,9 @@ export class CartPage {
   protected auth = inject(AuthService);
 
   protected t = this.cart.totals;
+  private orders = inject(OrderService);
+  /** Giỏ trống mà khách từng mua: gợi ý ngay các món hay mua còn hàng */
+  protected bought = computed(() => this.orders.bought().filter(p => p.stock >= this.ps.step(p)).slice(0, 4));
   protected code = signal(this.cart.voucherCode());
   /** Lỗi kiểm tra phía trình duyệt (ô trống, mã không có) */
   protected msg = signal('');
@@ -101,9 +107,17 @@ export class CartPage {
     this.code.set(''); this.msg.set(''); this.note.set(`Đã gỡ mã ${c}. Tổng tiền đã tính lại.`);
     setTimeout(() => this.vInput()?.nativeElement.focus());
   }
-  protected remove(id: string): void {
-    const p = this.ps.get(id);
-    this.cart.set(id, 0);
-    if (p) this.toast.show(`Đã xóa ${this.ps.shortName(p)} khỏi giỏ`);
+  protected less(l: { p: Product; qty: number }): void {
+    if (l.qty <= this.ps.step(l.p)) this.remove(l); else void this.cart.nudge(l.p.id, -1);
+  }
+  /** Bỏ món, kèm nút Hoàn tác vì trên điện thoại rất dễ chạm nhầm */
+  protected remove({ p, qty }: { p: Product; qty: number }): void {
+    void this.cart.set(p.id, 0);
+    this.toast.show(`Đã bỏ ${this.ps.shortName(p)}`, { action: { label: 'Hoàn tác', run: () => void this.cart.add(p.id, qty) }, duration: 6000 });
+  }
+  protected toIssues(): void {
+    const box = document.getElementById('cart-issues');
+    box?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    box?.focus({ preventScroll: true });
   }
 }

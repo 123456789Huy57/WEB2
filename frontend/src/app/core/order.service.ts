@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { ProductService } from './product.service';
 import { AuthService } from './auth.service';
 import { CartService } from './cart.service';
+import { boughtBefore } from './cart-rules';
 import { CheckoutInfo, Order, OrderStatus, Product, User } from './models';
 
 export const ORDER_STATUS: Record<OrderStatus, string> = {
@@ -34,6 +35,8 @@ export class OrderService {
   private mineRaw = signal<Order[]>([]);
   private adminRaw = signal<Order[]>([]);
   readonly loading = signal(false);
+  /** loading: chưa biết khách có đơn hay chưa (hiện khung chờ, không hiện "chưa có đơn") */
+  readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   /** Khóa đặt đơn của lần bấm hiện tại: bấm lại / mạng chập chờn gửi lại vẫn chỉ tạo một đơn */
   private pendingKey: string | null = null;
 
@@ -47,7 +50,8 @@ export class OrderService {
   }
 
   async reload(u: User | null = this.auth.user()): Promise<void> {
-    if (!u) { this.mineRaw.set([]); this.adminRaw.set([]); return; }
+    if (!u) { this.mineRaw.set([]); this.adminRaw.set([]); this.status.set('loading'); return; }
+    if (this.status() === 'error') this.status.set('loading');
     this.loading.set(true);
     try {
       const [mine, admin] = await Promise.all([
@@ -56,6 +60,8 @@ export class OrderService {
       ]);
       this.mineRaw.set(mine.items);
       if (admin) this.adminRaw.set(admin.items);
+      this.status.set('ready');
+    } catch { if (this.status() !== 'ready') this.status.set('error'); // đã có danh sách thì giữ nguyên
     } finally { this.loading.set(false); }
   }
 
@@ -63,6 +69,8 @@ export class OrderService {
   forUser(u: User | null): OrderView[] { return u ? this.mine() : []; }
   /** Đã có đơn (không tính đơn hủy) chưa — dùng cho mã "đơn đầu tiên" */
   hasOrdered(u: User | null): boolean { return this.forUser(u).some(o => o.status !== 'cancelled'); }
+  /** Các món đã mua còn bán, món hay mua nhất đứng trước (danh sách "Đã mua", giỏ trống) */
+  readonly bought = computed(() => boughtBefore(this.mineRaw()).map(b => this.products.get(b.productId)).filter((p): p is Product => !!p && p.active !== false));
   /** Tìm trong đơn của tài khoản đang đăng nhập */
   lookup(code: string): OrderView | undefined { const c = code.trim().toUpperCase(); return this.mine().find(o => o.orderCode === c); }
   byCode(code: string): OrderView | undefined { return this.all().find(o => o.orderCode === code) ?? this.mine().find(o => o.orderCode === code); }

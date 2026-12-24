@@ -45,7 +45,11 @@
 .c-link { display: block; text-align: center; margin-top: 16px; }
 @media (max-width: 560px) {
   .lines li { grid-template-columns: 72px minmax(0, 1fr); }
-  .lines .ph { width: 72px; height: 72px; grid-row: 1; }
+  .lines .ph { width: 72px; height: 72px; }
+  .lines li { gap: 6px 16px; padding: 18px 0; }
+  .lines .ph { grid-row: 1 / 4; align-self: start; }
   .lines .lp { grid-column: 2; text-align: left; }
-  .lines .act { grid-column: 1 / -1; }
+  .lines .act { grid-column: 2; }
 }
+.skel-cart { display: grid; gap: 24px; align-content: start; }
+.skel-cart .skel { height: 104px; }

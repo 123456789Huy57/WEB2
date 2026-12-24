@@ -4,7 +4,8 @@
     <h1 class="h2">Thanh toán</h1>
   </section>
   <section class="band">
-    <form class="split" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <form class="co-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="split">
       <div class="co-steps">
         <fieldset class="co-step">
           <legend class="h3">Người nhận</legend>
@@ -13,10 +14,10 @@
             @else { <a class="link" routerLink="/dang-nhap" [queryParams]="{ next: '/thanh-toan' }">Đăng nhập</a> hoặc đăng ký để đặt hàng. Giỏ hàng vẫn được giữ sau khi đăng nhập. }
           </p>
           <div class="form-grid">
-            <div class="field"><label for="f-name">Họ và tên</label><input id="f-name" formControlName="name" autocomplete="name" [attr.aria-invalid]="bad('name')">@if (bad('name')) { <span class="err">{{ form.controls.name.hasError('personName') ? 'Họ tên không chứa số hoặc ký tự đặc biệt' : 'Nhập họ tên người nhận' }}</span> }</div>
-            <div class="field"><label for="f-phone">Số điện thoại</label><input id="f-phone" formControlName="phone" type="tel" inputmode="tel" autocomplete="tel" [attr.aria-invalid]="bad('phone')">@if (bad('phone')) { <span class="err">{{ phoneError() }}</span> }</div>
-            <div class="field full"><label for="f-email">Email <span class="muted">(không bắt buộc)</span></label><input id="f-email" formControlName="email" type="email" autocomplete="email" [attr.aria-invalid]="bad('email')">@if (bad('email')) { <span class="err">Email chưa đúng định dạng</span> }</div>
-            <div class="field full"><label for="f-addr">Địa chỉ giao hàng</label><input id="f-addr" formControlName="address" autocomplete="street-address" placeholder="Số nhà, đường, phường, quận" [attr.aria-invalid]="bad('address')">@if (bad('address')) { <span class="err">Nhập địa chỉ để shipper tìm được bạn</span> }</div>
+            <div class="field"><label for="f-name">Họ và tên</label><input id="f-name" formControlName="name" autocomplete="name" [attr.aria-invalid]="bad('name')" [attr.aria-describedby]="bad('name') ? 'f-name-err' : null">@if (bad('name')) { <span class="err" id="f-name-err">{{ form.controls.name.hasError('personName') ? 'Họ tên không chứa số hoặc ký tự đặc biệt' : 'Nhập họ tên người nhận' }}</span> }</div>
+            <div class="field"><label for="f-phone">Số điện thoại</label><input id="f-phone" formControlName="phone" type="tel" inputmode="tel" autocomplete="tel" [attr.aria-invalid]="bad('phone')" [attr.aria-describedby]="bad('phone') ? 'f-phone-err' : null">@if (bad('phone')) { <span class="err" id="f-phone-err">{{ phoneError() }}</span> }</div>
+            <div class="field full"><label for="f-email">Email <span class="muted">(không bắt buộc)</span></label><input id="f-email" formControlName="email" type="email" autocomplete="email" [attr.aria-invalid]="bad('email')" [attr.aria-describedby]="bad('email') ? 'f-email-err' : null">@if (bad('email')) { <span class="err" id="f-email-err">Email chưa đúng định dạng</span> }</div>
+            <div class="field full"><label for="f-addr">Địa chỉ giao hàng</label><input id="f-addr" formControlName="address" autocomplete="street-address" placeholder="Số nhà, đường, phường, quận" [attr.aria-invalid]="bad('address')" [attr.aria-describedby]="bad('address') ? 'f-addr-err' : null">@if (bad('address')) { <span class="err" id="f-addr-err">Nhập địa chỉ để shipper tìm được bạn</span> }</div>
             <div class="field full"><label for="f-note">Ghi chú <span class="muted">(không bắt buộc)</span></label><textarea id="f-note" formControlName="note" placeholder="Ví dụ: cắt nửa dưa hấu, gọi trước khi giao"></textarea></div>
           </div>
         </fieldset>
@@ -50,6 +51,7 @@
       </div>
       <aside class="panel sticky" aria-labelledby="h-co-sum">
         <h2 class="h3" id="h-co-sum">Đơn hàng</h2>
+        <fm-cart-issues />
         <ul class="co-lines">
           @for (l of cart.lines(); track l.p.id) {
             <li><span class="ph"><img [fmImg]="l.p.name" [src]="ps.img(l.p)" alt=""><b class="num">{{ ps.qty(l.qty) }}</b></span><span class="nm">{{ ps.shortName(l.p) }}</span><span class="num">{{ ps.price(l.p) * l.qty | vnd }}</span></li>
@@ -72,16 +74,22 @@
           <div class="total"><span>Tổng cộng</span><b class="num">{{ t().total | vnd }}</b></div>
         </div>
         @if (!auth.user()) { <p class="small" style="margin:0 0 10px">Bạn cần <a class="link" routerLink="/dang-nhap" [queryParams]="{ next: '/thanh-toan' }">đăng nhập</a> để đặt hàng. Giỏ hàng vẫn được giữ.</p> }
-        <button class="btn btn-forest w100" type="submit" [disabled]="sending()">{{ sending() ? 'Đang đặt hàng…' : 'Đặt hàng · ' + (t().total | vnd) }}</button>
+        <button class="btn btn-forest w100 wide-only" type="submit" [disabled]="sending()">{{ sending() ? 'Đang đặt hàng…' : 'Đặt hàng · ' + (t().total | vnd) }}</button>
         <p class="small muted" style="margin-top:14px">Bấm đặt hàng là bạn đồng ý với chính sách giao hàng và đổi trả của FreshMart.</p>
       </aside>
+      </div>
+      <!-- Điện thoại: tổng tiền và nút đặt hàng luôn thấy được trong lúc điền thông tin -->
+      <div class="pay-bar">
+        <p><span class="small muted">{{ !cart.lines().length ? 'Chưa có món đặt được' : t().ship ? 'Gồm phí giao ' + (t().ship | vnd) : 'Miễn phí giao hàng' }}</span><b class="num">{{ t().total | vnd }}</b></p>
+        <button class="btn btn-forest" type="submit" [disabled]="sending()">{{ sending() ? 'Đang đặt…' : 'Đặt hàng' }}</button>
+      </div>
     </form>
   </section>
 } @else {
   <section class="band done">
     <div class="done-in">
       <h1 class="h2">Đã nhận đơn của bạn</h1>
-      <p class="lead">Đơn demo đã được lưu trên trình duyệt và đang chờ xác nhận.</p>
+      <p class="lead">Cửa hàng đã có đơn và sẽ gọi xác nhận trước khi giao. Bạn theo dõi tiến trình trong Tài khoản.</p>
       <dl class="done-facts">
         <div><dt>Mã đơn</dt><dd class="num">{{ done()!.code }}</dd></div>
         <div><dt>Người nhận</dt><dd>{{ done()!.name }} · {{ done()!.phone }}</dd></div>
