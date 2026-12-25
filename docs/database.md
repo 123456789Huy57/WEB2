@@ -11,6 +11,9 @@ Database `freshmart`. Quy ước chung: ID là chuỗi, tiền là số nguyên 
 | `categories` | A | Đã có | Danh mục, danh mục con |
 | `sessions` | A | Đã có | Session, CSRF, **giỏ hàng** (`cart`) |
 | `auditLogs` | A | Đã có | Nhật ký API ghi, tự xóa sau 90 ngày |
+| `communityPosts` | Cộng đồng | Đã có | Bài viết, kèm bình luận, cảm xúc, bình chọn |
+| `communitySaves` | Cộng đồng | Đã có | Bài viết và món khách đã lưu |
+| `subscribers` | Chung | Đã có | Email đăng ký nhận ưu đãi |
 | `orders` | B | Mới | Đơn hàng kèm bản chụp giá/tên/địa chỉ |
 | `vouchers` | B | Mới | Mã giảm giá |
 | `voucherUsages` | B | Mới | Mỗi lần dùng voucher cho một đơn |
@@ -22,7 +25,10 @@ Database `freshmart`. Quy ước chung: ID là chuỗi, tiền là số nguyên 
 | `stores` | Chung | Mới | Danh sách cửa hàng |
 | `recipeCooks` | Meal Planner | Mới | Lượt "nấu" món, dùng cho tab Cộng đồng |
 | `reviews` | Đánh giá | Mới | Đánh giá sản phẩm của khách đã nhận hàng |
-| `payments` | Thanh toán | Mới | Giao dịch VNPay / cổng giả lập |
+| `payments` | Thanh toán | Mới | Giao dịch VNPay, cổng giả lập, chuyển khoản SePay và xác nhận tay |
+| `unmatchedTransfers` | Thanh toán | 25/12/2026 | Khoản chuyển khoản không tìm ra đơn, chờ admin xử lý |
+
+Tổng cộng 21 collection, 19 trong số đó có luật kiểm tra (`sessions` và `auditLogs` không có).
 
 Giỏ hàng **không** có collection riêng: nằm trong `sessions` ở trường `cart` (contract mục 2).
 
@@ -51,6 +57,7 @@ erDiagram
   users ||--o{ reviews : "viết"
   orders ||--o{ reviews : "chứng minh đã mua"
   orders ||--o{ payments : "thanh toán"
+  orders |o--o{ unmatchedTransfers : "được gán vào"
 ```
 
 Bản đầy đủ có các trường chính: [erd.png](erd.png) (nguồn: [erd.mmd](erd.mmd), sửa rồi vẽ lại bằng `npx @mermaid-js/mermaid-cli -i erd.mmd -o erd.png`). GitHub tự vẽ sơ đồ quan hệ bên trên. Muốn đưa vào báo cáo: mở file trên GitHub và chụp màn hình, hoặc dán khối mermaid vào https://mermaid.live để xuất ảnh.
@@ -76,11 +83,21 @@ Quy tắc nhúng/tách: `items` và `history` nhúng trong đơn vì luôn đi c
 }
 ```
 
+Trường thêm ngày 25/12/2026, đều không bắt buộc nên đơn cũ vẫn hợp lệ:
+
+| Trường | Nội dung |
+|---|---|
+| `amountReceived` | Tiền chuyển khoản đang tính cho đơn. Nguồn đúng vẫn là `payments`, số này để hiển thị |
+| `refundDue` | Phần cần hoàn cho khách |
+| `cancellation` | `{ reason, note, by, at, restock }`. `restock` có khi giao không được |
+| `slotStart` | Giờ bắt đầu khung giao, dùng xếp đơn cần xử lý |
+| `searchText` | Mã đơn, tên, số điện thoại viết không dấu để tìm. Không trả ra API |
+
 - `stockRestored` đảm bảo hoàn kho đúng một lần khi hủy.
 - `idempotencyKey`, `requestHash` phục vụ chống đặt trùng; không trả ra API.
 - Đọc đơn cũ luôn dùng snapshot, không tính lại từ `products`.
 
-Index: `{id:1}` unique; `{orderCode:1}` unique; `{userId:1, idempotencyKey:1}` unique; `{userId:1, createdAt:-1}` (lịch sử của khách); `{status:1, createdAt:-1}` (admin lọc trạng thái); `{createdAt:-1}` (dashboard).
+Index: `{id:1}` unique; `{orderCode:1}` unique; `{userId:1, idempotencyKey:1}` unique; `{userId:1, createdAt:-1}` (lịch sử của khách); `{status:1, createdAt:-1}` (admin lọc trạng thái); `{createdAt:-1}` (dashboard); `{createdAt:-1, id:-1}` (danh sách đơn, sang trang không lặp).
 
 ## vouchers
 
@@ -121,12 +138,15 @@ Index: `{orderId:1}` unique (mỗi đơn một voucher); `{voucherId:1, userId:1
 ## inventoryMovements
 
 ```json
-{ "id": "im-UUID", "operationId": "ord-UUID:p-0053:out", "productId": "p-0053",
+{ "id": "im-UUID", "operationId": "ord-UUID:p-0053:order", "productId": "p-0053",
   "type": "order | cancel | adjustment", "quantityDelta": -0.5, "stockAfter": 9.5,
-  "orderId": "ord-UUID", "reason": "", "actorId": "u-UUID", "createdAt": "ISO" }
+  "orderId": "ord-UUID", "reason": "", "reasonCode": "nhap_hang | kiem_ke | hong | mat | khac | mo_so",
+  "actorId": "u-UUID", "createdAt": "ISO" }
 ```
 
-`operationId` unique để ghi lại cùng một thao tác không tạo hai bản ghi.
+`operationId` unique để ghi lại cùng một thao tác không tạo hai bản ghi. `reasonCode` chỉ có ở dòng chỉnh tay từ ngày 25/12/2026.
+
+Hàng có trước khi có sổ kho chưa có dòng nào nói số đầu. `npm run inventory:open -- --apply` thêm một dòng `opening:<productId>` bằng tồn hiện tại trừ tổng sổ, ghi rõ ngày mở sổ. Sau đó `npm run check:stock` so tồn với tổng sổ bất cứ lúc nào.
 
 Index: `{operationId:1}` unique; `{productId:1, createdAt:-1}`; `{orderId:1}`.
 
@@ -158,12 +178,34 @@ Chỉ tạo được khi khách có đơn `delivered` chứa sản phẩm. `prod
 ## payments
 
 ```json
-{ "id": "pay-UUID", "orderId": "ord-UUID", "orderCode": "FM-...", "userId": "u-UUID", "provider": "vnpay | mock",
-  "txnRef": "FM20261105...", "amount": 125000, "status": "pending | paid | failed | refund_required",
+{ "id": "pay-UUID", "orderId": "ord-UUID", "orderCode": "FM-...", "userId": "u-UUID", "provider": "vnpay | mock | sepay | manual",
+  "txnRef": "FM20261105...", "amount": 125000, "status": "pending | paid | failed | refund_required | refunded",
   "responseCode": "00", "transactionNo": "", "paidAt": "ISO", "createdAt": "ISO" }
 ```
 
 Mỗi lần bấm thanh toán là một giao dịch mới (`txnRef` unique). Kết quả chỉ được ghi một lần (cập nhật có điều kiện `status: pending`). Đơn bị hủy trong lúc khách đang trả tiền thì giao dịch chuyển `refund_required` để admin hoàn tiền. Index: `{txnRef:1}` unique; `{orderId:1, createdAt:-1}`.
+
+Ý nghĩa `responseCode` với chuyển khoản:
+
+| `status` | `responseCode` | Nghĩa |
+|---|---|---|
+| `paid` | `FULL`, `PARTIAL` | Trả một lần, hoặc cộng từ nhiều khoản |
+| `failed` | `UNDERPAID` | Đã nhận nhưng đơn chưa đủ tiền. Giữ `failed` để bản cũ đọc được |
+| `failed` | `MANUAL_FIRST` | SePay báo lại khoản admin đã xác nhận tay |
+| `refund_required` | `OVERPAID` | Phần thừa, tách thành dòng riêng có `txnRef` kết thúc bằng `-DU` |
+| `refund_required` | `MANUAL_MISMATCH` | Số tiền ít hơn khoản đã xác nhận tay, admin kiểm tra trước khi hoàn |
+
+`transferAmount` là số tiền khách thật sự chuyển khi khoản đó bị tách.
+
+## unmatchedTransfers
+
+```json
+{ "id": "mã giao dịch SePay", "amount": 125000, "hint": "FM20261225 ABC", "transactionNo": "",
+  "status": "open | matched | ignored", "orderId": "ord-UUID", "orderCode": "FM-...", "reason": "",
+  "handledBy": "u-UUID", "handledAt": "ISO", "expireAt": "Date", "createdAt": "ISO" }
+```
+
+Chỉ lưu khoản có chữ `FM` kèm số, và chỉ lưu đoạn mã đó, không lưu cả nội dung chuyển khoản. `expireAt` đặt 90 ngày sau khi xử lý; khoản chưa xử lý không tự xóa. Index: `{id:1}` unique; `{status:1, createdAt:-1}`; `{expireAt:1}` TTL.
 
 ## products — phần liên quan tới B
 
@@ -180,21 +222,21 @@ Mỗi lần bấm thanh toán là một giao dịch mới (`txnRef` unique). K�
 | `products` | Có đủ id, tên, slug, danh mục, giá, đơn vị, tồn kho; **tồn kho không âm**; giá dương; giá giảm thấp hơn giá gốc |
 | `orders` | Ít nhất 1 sản phẩm; số điện thoại 10 số; trạng thái và phương thức thanh toán đúng danh sách; **total = subtotal + phí ship − giảm giá**; giảm không vượt phần được giảm; đã giao thì đã thanh toán |
 | `vouchers` | Mã chữ hoa; **usedCount không vượt usageLimit**; giảm % không quá 100; ngày kết thúc sau ngày bắt đầu |
-| `inventoryMovements` | Loại biến động đúng danh sách; số lượng thay đổi khác 0 |
+| `inventoryMovements` | Loại biến động và lý do đúng danh sách; số lượng thay đổi khác 0 |
 | `users` | Có id, vai trò (customer/admin), mật khẩu băm, trạng thái |
 
 Mức kiểm tra `moderate`: áp dụng cho dữ liệu thêm mới và sửa đổi, không chặn dữ liệu cũ. `npm test` kiểm tra toàn bộ dữ liệu mẫu đều qua luật.
 
 ## Dựng database: `npm run db:setup`
 
-Một lệnh làm 3 việc: tạo collection và gắn luật kiểm tra, tạo index, nhập dữ liệu mẫu còn thiếu (sản phẩm, danh mục, voucher, công thức, nguyên liệu, ánh xạ, cửa hàng). Chạy lại bao nhiêu lần cũng được, không xóa và không ghi đè dữ liệu đã có. Cần tài khoản có quyền quản trị database, nên chỉ leader chạy. Admin vẫn tạo riêng bằng `npm run seed:admin`.
+Một lệnh làm 3 việc: tạo collection và gắn luật kiểm tra, tạo index, nhập dữ liệu mẫu còn thiếu (sản phẩm, danh mục, voucher, công thức, nguyên liệu, ánh xạ, cửa hàng). Chạy lại bao nhiêu lần cũng được, không xóa và không ghi đè dữ liệu đã có. Cần tài khoản có quyền quản trị database, nên chỉ leader chạy. Tài khoản quản trị tạo riêng bằng `npm run create:admin`.
 
 ## Dữ liệu khởi tạo (seed)
 
 | Dữ liệu | Hiện trạng | Cần làm |
 |---|---|---|
 | Sản phẩm, danh mục | `npm run seed:catalog` | Đã có |
-| Admin | `npm run seed:admin` | Đã có |
+| Admin | `npm run create:admin` (bản thật), `npm run seed:admin` (máy dev) | Đã có |
 | Voucher | Còn trong `frontend/public/data/vouchers.json` | Viết `seed-vouchers.js`, nhập vào `vouchers` |
 | Tồn kho ban đầu | Sản phẩm mới `stock=0` | Nhập qua API điều chỉnh kho khi có; tạm thời seed số liệu thử |
 | Công thức, nguyên liệu, ánh xạ, cửa hàng | `npm run db:setup` | Đã nhập vào MongoDB; frontend còn đọc JSON, sẽ chuyển sang API |

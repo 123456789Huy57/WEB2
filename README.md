@@ -11,18 +11,21 @@ Website đi chợ online kèm **Meal Planner**: chọn những nguyên liệu đ
 ## Tính năng
 
 **Khách hàng**
-- Xem 227 sản phẩm trong 13 quầy, tìm kiếm không cần gõ dấu, lọc theo giá và loại, so sánh sản phẩm.
+- Xem 227 sản phẩm trong 13 quầy, tìm kiếm không cần gõ dấu, hiểu tên gọi khác (thịt lợn, thịt heo) và lỗi gõ, lọc theo giá và loại, so sánh sản phẩm.
 - Giỏ hàng cập nhật ngay, voucher, miễn phí giao cho đơn từ 300.000 đ.
-- Đặt đơn với khung giờ giao hàng, thanh toán bằng tiền mặt (COD), VNPay hoặc chuyển khoản VietQR tự xác nhận.
+- Đặt đơn với khung giờ giao hàng, thanh toán bằng tiền mặt (COD), VNPay hoặc chuyển khoản VietQR tự xác nhận. Chuyển thiếu thì chuyển nốt phần còn lại.
 - Theo dõi, hủy và mua lại đơn hàng; danh sách món đã mua xếp theo số lần mua; tra cứu đơn bằng mã.
 - Meal Planner: 66 công thức, chấm điểm theo nguyên liệu đang có, quy đổi gram sang gói hàng thật, chỉnh theo số người ăn.
 - Cộng đồng: đăng bài, bình luận, thả cảm xúc, bình chọn, xem món được nấu nhiều nhất trong ngày.
 - Đánh giá sản phẩm (chỉ khi đã nhận hàng), gợi ý "thường được mua cùng".
 
 **Quản trị**
+- Đơn cần xử lý xếp theo giờ phải giao; tìm, lọc trên toàn bộ đơn; giao không được thì ghi lý do và số hàng trả lại kho.
 - Bảng tổng quan doanh thu, đơn hàng, sản phẩm bán chạy, sắp hết hàng và luật mua kèm.
 - Quản lý sản phẩm, danh mục, tồn kho, đơn hàng, voucher, khách hàng, đánh giá và bài viết cộng đồng.
-- Xác nhận chuyển khoản bằng tay, theo dõi các khoản cần hoàn tiền, rà soát ảnh lỗi.
+- Xác nhận chuyển khoản bằng tay, gán khoản tiền ghi sai mã vào đúng đơn, theo dõi các khoản cần hoàn.
+- Sổ kho từng sản phẩm: bán, trả lại, nhập, hỏng, mất; đối chiếu tồn với sổ.
+- Rà soát ảnh lỗi. Tài khoản quản trị demo xem được mọi trang nhưng không sửa được gì.
 
 ## Công nghệ
 
@@ -34,7 +37,7 @@ Website đi chợ online kèm **Meal Planner**: chọn những nguyên liệu đ
 | Đăng nhập | Session phía server, cookie `HttpOnly`, CSRF token, bcrypt |
 | Thanh toán | VNPay (sandbox), VietQR + SePay webhook |
 | Hạ tầng | Vercel (frontend), Render (backend), Cloudinary (ảnh) |
-| Kiểm thử | Node.js test runner: unit test và integration test |
+| Kiểm thử | Node.js test runner: unit test và integration test, GitHub Actions chạy ở mỗi lần push |
 
 ## Kiến trúc
 
@@ -119,7 +122,7 @@ npm start            # http://localhost:4200
 
 **5. Tạo tài khoản quản trị** (tùy chọn)
 
-Điền `DEV_ADMIN_EMAIL`, `DEV_ADMIN_PHONE`, `DEV_ADMIN_PASSWORD` trong `backend/.env` rồi chạy `npm run seed:admin` trong thư mục `backend`. Tài khoản khách thì tự đăng ký trên giao diện.
+Điền `DEV_ADMIN_EMAIL`, `DEV_ADMIN_PHONE`, `DEV_ADMIN_PASSWORD` trong `backend/.env` rồi chạy `npm run seed:admin` trong thư mục `backend`. Tài khoản khách thì tự đăng ký trên giao diện. Bản thật dùng `npm run create:admin`, xem [docs/deployment.md](docs/deployment.md) mục 5.
 
 ## Lệnh thường dùng
 
@@ -132,20 +135,40 @@ Chạy trong thư mục `backend`:
 | `npm test` | Unit test, không cần database |
 | `npm run test:integration` | Integration test phần tài khoản và sản phẩm |
 | `npm run test:b` | Integration test giỏ, đơn, thanh toán, kho, voucher |
+| `npm run test:c` | Integration test đối soát tiền, quản trị đơn, tài khoản demo, sổ kho |
 | `npm run check:db` | Kiểm tra kết nối database và in lý do nếu lỗi |
 | `npm run db:setup` | Tạo collection, luật kiểm tra, index và dữ liệu mẫu còn thiếu. Chạy lại không mất dữ liệu |
 | `npm run db:sync` | Cập nhật nội dung sản phẩm và công thức, không đụng tới giá, tồn kho, đơn hàng |
 | `npm run audit:data` | Rà dữ liệu trước khi demo: ảnh, tồn kho, voucher, nguyên liệu Meal Planner |
 | `npm run seed:admin` | Tạo tài khoản quản trị từ thông tin trong `.env` |
+| `npm run create:admin` | Xem hoặc tạo tài khoản quản trị, mật khẩu gõ từ bàn phím |
+| `npm run check:stock` | So tồn kho với tổng sổ kho, chỉ đọc |
+| `npm run inventory:open` | Mở sổ kho cho hàng có từ trước khi có sổ |
+| `npm run migrate:payments` | Chuyển khoản thiếu của đơn đã hủy sang cần hoàn tiền |
+| `npm run backfill:orders` | Thêm trường tìm kiếm cho đơn cũ |
 | `npm run mail:inbox` | Xem email thử khi chưa cấu hình SMTP |
+
+Bốn lệnh `create:admin`, `inventory:open`, `migrate:payments`, `backfill:orders` mặc định chỉ xem. Muốn ghi thì thêm `-- --apply`.
 
 Integration test tự tạo một database tạm và xóa sau khi chạy, không ảnh hưởng dữ liệu đang dùng.
 
-Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm run build` để đóng gói bản production, `npm test` để kiểm tra quy tắc giỏ hàng và mua lại (cần Node.js 22.18 trở lên).
+Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm run build` để đóng gói bản production, `npm test` để kiểm tra quy tắc giỏ hàng, mua lại, đơn hàng và tìm kiếm (cần Node.js 22.18 trở lên). `node tools/search.ts "thịt lợn"` thử ô tìm kiếm ngay trên terminal.
 
 ## Cập nhật sau khi nộp đồ án
 
-**25/12/2026.** Chỉ sửa frontend, không đổi API, database hay biến môi trường.
+**25/12/2026, vòng 2.** Sửa cả backend và frontend, có AI hỗ trợ viết code và test. Không thêm biến môi trường. Thứ tự deploy và các script dữ liệu xem [docs/deployment.md](docs/deployment.md) mục 6.
+
+- **Đối soát chuyển khoản.** Trước đây khách chuyển thiếu thì đơn không được xác nhận, chuyển thừa thì không ai được nhắc hoàn, và nếu admin xác nhận tay rồi SePay mới báo thì cùng một khoản bị đưa vào danh sách hoàn tiền. Giờ các khoản lẻ được cộng dồn, phần thừa tách riêng để hoàn, khoản ghi sai mã vào mục Tiền chưa khớp đơn.
+- **Giao không được.** Đơn đang giao hủy được, bắt buộc ghi lý do và số hàng thật sự trả lại kho.
+- **Trang Đơn hàng.** Trước đây giao diện chỉ tải 100 đơn mới nhất rồi tự lọc. Giờ server tìm, lọc, đếm và chia trang trên toàn bộ đơn.
+- **Tìm kiếm.** Xếp theo độ khớp, hiểu tên gọi vùng miền, sửa lỗi gõ và luôn ghi rõ khi đang hiện kết quả cho từ khác. Trên 40 câu do nhóm phát triển tự soạn, số câu không ra kết quả giảm từ 17 xuống 0. Bộ này cũng dùng để chỉnh thuật toán nên chưa phải số đo trên khách thật; cách kiểm tra lại: `npm test` trong `frontend`.
+- **Sổ kho.** Xem được từng lần thay đổi của một sản phẩm và đối chiếu tồn với sổ.
+- **Tài khoản quản trị demo** chỉ xem được, dữ liệu cá nhân được che ở server.
+- Mỗi tài khoản có tối đa 10 đơn COD chờ xác nhận.
+
+Chưa thử với người dùng thật.
+
+**25/12/2026, vòng 1.** Chỉ sửa frontend, không đổi API, database hay biến môi trường.
 
 - **Món đã mua** (`/san-pham?mua=1`): khách quen thêm lại món cũ mà không phải tìm. Giỏ trống cũng gợi ý bốn món hay mua. Cách đo có ích hay không: tỷ lệ dòng hàng trong đơn mới là món khách đã từng mua, tính được từ collection `orders` sẵn có.
 - **Sửa món lỗi ngay trong giỏ**: trước đây món vừa hết hàng biến mất khỏi giỏ, khách bấm đặt hàng thì bị trả về giỏ mà không biết phải sửa gì. Giờ giỏ và trang thanh toán ghi rõ món nào, kho còn bao nhiêu, kèm nút sửa. Cách đo: số lần `POST /api/orders` trả về `CART_INVALID` mà sau đó khách vẫn đặt được đơn.
@@ -167,7 +190,7 @@ Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm r
 | Tài liệu | Nội dung |
 |---|---|
 | [docs/api.md](docs/api.md) | Danh sách API, quy ước và quy tắc nghiệp vụ |
-| [docs/database.md](docs/database.md) | 19 collection, thuộc tính, quan hệ, [ERD](docs/erd.png) |
+| [docs/database.md](docs/database.md) | 21 collection, thuộc tính, quan hệ, [ERD](docs/erd.png) |
 | [docs/deployment.md](docs/deployment.md) | Triển khai lên Vercel, Render, MongoDB Atlas |
 | [docs/design-system.md](docs/design-system.md) | Màu, chữ, khoảng cách và quy tắc giao diện |
 | [backend/README.md](backend/README.md) | Cấu trúc và quy ước code backend |

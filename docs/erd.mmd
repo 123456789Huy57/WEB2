@@ -33,8 +33,10 @@ erDiagram
     array history "nhúng: lịch sử trạng thái"
     number total "= subtotal + ship - giảm"
     string status "pending..delivered|cancelled"
-    string paymentMethod "cod | vnpay"
-    string paymentStatus "unpaid | paid"
+    string paymentMethod "cod | vnpay | bank"
+    string paymentStatus "unpaid | paid | refunded"
+    number amountReceived "tiền đã nhận"
+    object cancellation "lý do, số trả kho"
     string idempotencyKey "chống đặt trùng"
   }
   vouchers {
@@ -63,13 +65,24 @@ erDiagram
     string type "order | cancel | adjustment"
     number quantityDelta
     number stockAfter
+    string reasonCode "nhập, hỏng, mất, kiểm kê"
   }
   payments {
     string id PK
     string orderId FK
     string txnRef UK
-    string provider "vnpay | mock"
-    string status "pending | paid | failed"
+    string provider "vnpay | mock | sepay | manual"
+    string status "pending | paid | failed | refund_required | refunded"
+    number amount
+    string responseCode "FULL, PARTIAL, UNDERPAID..."
+  }
+  unmatchedTransfers {
+    string id PK "mã giao dịch"
+    string orderId FK "khi đã gán"
+    number amount
+    string hint "đoạn mã khách ghi"
+    string status "open | matched | ignored"
+    date expireAt "TTL 90 ngày"
   }
   reviews {
     string id PK
@@ -111,6 +124,7 @@ erDiagram
   products ||--o{ inventoryMovements : "biến động"
   orders ||--o{ inventoryMovements : "trừ/hoàn kho"
   orders ||--o{ payments : "thanh toán"
+  orders |o--o{ unmatchedTransfers : "được gán vào"
   products ||--o{ reviews : ""
   users ||--o{ reviews : viết
   orders ||--o{ reviews : "chứng minh đã mua"

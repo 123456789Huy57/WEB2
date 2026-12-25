@@ -6,7 +6,8 @@ Giao diện Angular 20 của FreshMart. Mọi dữ liệu (tài khoản, sản p
 npm install
 npm start          # http://localhost:4200, gọi API qua proxy tới http://localhost:3000
 npm run build      # đóng gói vào dist/freshmart/browser
-npm test           # quy tắc giỏ hàng và mua lại (tests/), cần Node.js 22.18 trở lên
+npm test           # quy tắc giỏ hàng, mua lại, đơn hàng, tìm kiếm (tests/), cần Node.js 22.18 trở lên
+node tools/search.ts "thịt lợn"   # thử ô tìm kiếm, đi đúng đường của trang Sản phẩm
 ```
 
 Cần chạy backend trước. Ở máy dev, `src/proxy.conf.json` chuyển `/api` và `/images` sang backend. Khi triển khai, `vercel.json` làm việc tương tự nên trình duyệt chỉ thấy một tên miền.
@@ -54,9 +55,9 @@ public/
 | Đường dẫn | Trang |
 |---|---|
 | `/admin` | Tổng quan: doanh thu, đơn theo trạng thái, bán chạy, sắp hết hàng, luật mua kèm |
-| `/admin/don-hang` | Xử lý đơn, xác nhận chuyển khoản |
+| `/admin/don-hang` | Đơn cần xử lý, tìm và lọc đơn, giao không được, tiền chưa khớp, cần hoàn. Bộ lọc nằm trên đường dẫn |
 | `/admin/san-pham`, `/admin/danh-muc` | Sản phẩm, danh mục |
-| `/admin/ton-kho` | Nhập, điều chỉnh tồn kho |
+| `/admin/ton-kho` | Nhập, điều chỉnh tồn kho, lịch sử từng sản phẩm, đối chiếu với sổ kho |
 | `/admin/voucher` | Voucher |
 | `/admin/khach-hang` | Khách hàng, khóa tài khoản |
 | `/admin/danh-gia`, `/admin/cong-dong` | Kiểm duyệt đánh giá và bài viết |
@@ -65,7 +66,9 @@ public/
 ## Quy ước
 
 - **Component** là standalone, trạng thái giữ bằng `signal` và `computed`.
-- **Gọi API** chỉ qua service trong `core/`. `api.interceptor.ts` tự gửi cookie và CSRF token, component không tự thêm header.
+- **Tìm kiếm** nằm trong `core/search.ts`, là hàm thuần chạy trên danh sách đã tải sẵn. Tên gọi khác thêm vào `SYNONYMS`, câu thử thêm vào `tests/search-golden.json`.
+- **Nút ghi dữ liệu ở trang quản trị** gắn `fmWrite` để khóa kèm lý do khi đăng nhập bằng tài khoản demo.
+- **Gọi API** chỉ qua service trong `core/`, riêng trang quản trị có thêm service cùng thư mục `admin/`. `api.interceptor.ts` tự gửi cookie và CSRF token, component không tự thêm header.
 - **Quyền truy cập** dùng `authGuard`, `guestGuard`, `adminGuard`. Backend vẫn kiểm tra lại quyền, guard chỉ để điều hướng.
 - **Tiền và tổng đơn** luôn lấy từ server. Giỏ cập nhật giao diện ngay khi bấm rồi khớp lại với kết quả server trả về.
 - **Giao diện** chỉ dùng biến trong `styles.css`, không đặt màu hay cỡ chữ riêng trong component. Quy tắc chi tiết ở [docs/design-system.md](../docs/design-system.md).

@@ -42,8 +42,10 @@ Quyền trong các bảng dưới: **Công khai** là ai cũng gọi được, *
 | POST | `/auth/reset-password` | Công khai | Đặt mật khẩu mới bằng token trong thư |
 | GET / PATCH | `/users/me` | Khách | Xem, sửa hồ sơ |
 | PATCH | `/users/me/password` | Khách | Đổi mật khẩu, đăng xuất mọi thiết bị để đăng nhập lại |
-| GET | `/admin/users`, `/admin/users/:id` | Admin | Danh sách và chi tiết khách hàng |
+| GET | `/admin/users`, `/admin/users/:id` | Admin | Danh sách và chi tiết khách hàng. Danh sách kèm `orderCount` và `spent` (tổng tiền các đơn không bị hủy) |
 | PATCH | `/admin/users/:id/status` | Admin | Khóa hoặc mở khóa tài khoản |
+
+Tài khoản quản trị demo (`admin@freshmart.vn`, công khai ở trang đăng nhập) **chỉ xem**: mọi lệnh ghi trả `403 DEMO_READONLY`, trừ đăng nhập, đăng xuất và giỏ hàng. Số điện thoại, email, địa chỉ, ghi chú và nội dung chuyển khoản được che ngay ở server. Với tài khoản này `GET /auth/session` trả thêm `readOnly: true`.
 
 ## Sản phẩm và danh mục
 
@@ -71,31 +73,57 @@ Quyền trong các bảng dưới: **Công khai** là ai cũng gọi được, *
 | GET | `/delivery-slots` | Công khai | Các khung giờ giao còn chọn được hôm nay và ngày mai |
 | POST | `/orders` | Khách | Đặt đơn. Cần header `Idempotency-Key` |
 | GET | `/users/me/orders`, `/users/me/orders/:id` | Khách | Đơn của chính mình |
-| POST | `/users/me/orders/:id/cancel` | Khách | Hủy đơn khi còn chờ xác nhận hoặc đã xác nhận |
+| POST | `/users/me/orders/:id/cancel` | Khách | Hủy đơn khi còn chờ xác nhận hoặc đã xác nhận. `reason` không bắt buộc |
 | POST | `/users/me/orders/:id/reorder` | Khách | Thêm lại các món của đơn cũ vào giỏ |
-| GET | `/admin/orders`, `/admin/orders/:id` | Admin | Tìm, lọc, xem đơn |
-| PATCH | `/admin/orders/:id/status` | Admin | Chuyển trạng thái, kèm `expectedStatus` để tránh hai người sửa cùng lúc |
+| GET | `/admin/orders`, `/admin/orders/:id` | Admin | Tìm, lọc, xem đơn, xem mục **Danh sách đơn của admin** bên dưới |
+| PATCH | `/admin/orders/:id/status` | Admin | Chuyển trạng thái, kèm `expectedStatus` để tránh hai người sửa cùng lúc. Hủy đơn đang giao phải có `cancellation` |
+
+**Danh sách đơn của admin.** Tham số của `GET /admin/orders`, đều không bắt buộc:
+
+| Tham số | Ý nghĩa |
+|---|---|
+| `status` | Một trạng thái, hoặc `todo` cho đơn cần xử lý, xếp theo giờ phải giao |
+| `q` | Mã đơn, tên hoặc số điện thoại người nhận, không cần gõ dấu |
+| `payment` | `cod`, `vnpay`, `bank` |
+| `from`, `to` | Ngày đặt dạng `YYYY-MM-DD`, tính theo giờ Việt Nam, gồm cả hai đầu |
+| `page`, `pageSize` | Trang và số đơn mỗi trang, tối đa 100 |
+
+Trả về `items`, `page`, `pageSize`, `total` và `counts` (số đơn từng nhóm theo đúng bộ lọc đang dùng).
+
+**Giao không được.** `cancellation` gồm `reason`, `note` (không bắt buộc) và `restock`: số trả lại kho của **mọi** món trong đơn, được phép bằng 0.
+
+```json
+{ "status": "cancelled", "expectedStatus": "shipping",
+  "cancellation": { "reason": "khong_lien_lac", "restock": [{ "productId": "p-0053", "quantity": 0 }] } }
+```
+
+`reason` là một trong `khach_doi_y`, `khong_lien_lac`, `khach_tu_choi`, `sai_dia_chi`, `het_hang`, `khac`. Hệ thống tự hủy đơn quá hạn thì ghi `qua_han`. Thiếu lý do trả `400 CANCEL_REASON_REQUIRED`, số trả kho sai trả `400 RESTOCK_INVALID`.
 
 ## Thanh toán
 
 | Method | Endpoint | Quyền | Mô tả |
 |---|---|---|---|
 | GET | `/payments/methods` | Công khai | Các phương thức đang bật (COD, VNPay, chuyển khoản) |
-| POST | `/users/me/orders/:id/payments` | Khách | Tạo giao dịch VNPay (trả `payUrl`) hoặc thông tin chuyển khoản VietQR |
+| POST | `/users/me/orders/:id/payments` | Khách | Tạo giao dịch VNPay (trả `payUrl`) hoặc thông tin chuyển khoản VietQR (`amount` là số còn thiếu, kèm `total` và `received`) |
 | GET | `/payments/return` | VNPay | Trang VNPay trả khách về, kiểm tra chữ ký |
 | GET | `/payments/vnpay/ipn` | VNPay | VNPay báo kết quả giữa hai máy chủ |
 | GET | `/payments/mock/pay` | Công khai | Cổng giả lập khi chưa cấu hình VNPay (chỉ để demo) |
-| POST | `/payments/sepay/webhook` | SePay | SePay báo có tiền vào. Xác thực bằng API key, không cần CSRF |
+| POST | `/payments/sepay/webhook` | SePay | SePay báo có tiền vào. Xác thực bằng API key, không cần CSRF. Trả `success` và `result` |
 | POST | `/admin/orders/:id/confirm-payment` | Admin | Xác nhận tay đã nhận tiền chuyển khoản |
-| GET | `/admin/payments/refunds` | Admin | Các khoản cần hoàn tiền |
+| GET | `/admin/payments/refunds` | Admin | Các khoản cần hoàn tiền, kèm lý do và trạng thái đơn |
+| GET | `/admin/payments/unmatched` | Admin | Khoản chuyển khoản không tìm ra đơn |
+| POST | `/admin/payments/unmatched/:id/match` | Admin | Gán khoản tiền vào đơn `{ orderCode }`, đi tiếp đúng luồng của webhook |
+| POST | `/admin/payments/unmatched/:id/ignore` | Admin | Bỏ qua, bắt buộc `{ reason }` |
 | POST | `/admin/payments/:id/refund` | Admin | Đánh dấu đã hoàn tiền |
 
 ## Kho và voucher
 
 | Method | Endpoint | Quyền | Mô tả |
 |---|---|---|---|
-| GET | `/admin/inventory` | Admin | Tồn kho và lịch sử nhập xuất |
-| POST | `/admin/inventory/:productId/adjustments` | Admin | Tăng hoặc giảm kho. Cần `Idempotency-Key` |
+| GET | `/admin/inventory` | Admin | Tồn kho, ít nhất đứng trước. Lọc bằng `q`, `lowStock=true` |
+| GET | `/admin/inventory/:productId/movements` | Admin | Sổ kho của một sản phẩm, chia trang: lúc nào, việc gì, đơn nào, ai làm, còn bao nhiêu |
+| GET | `/admin/inventory/check` | Admin | So tồn kho với tổng sổ kho, trả sản phẩm lệch và sản phẩm chưa mở sổ |
+| POST | `/admin/inventory/:productId/adjustments` | Admin | Tăng hoặc giảm kho `{ quantityDelta, reason, reasonCode }`. Cần `Idempotency-Key` |
 | GET | `/vouchers` | Công khai | Voucher đang chạy |
 | GET / POST | `/users/me/vouchers` | Khách | Voucher đã lưu, lưu thêm mã |
 | DELETE | `/users/me/vouchers/:code` | Khách | Bỏ lưu mã |
@@ -137,7 +165,7 @@ Quyền trong các bảng dưới: **Công khai** là ai cũng gọi được, *
 | PATCH | `/admin/community/posts/:id` | Admin | Ẩn hoặc hiện bài vi phạm |
 | POST | `/newsletter/subscribe`, `/newsletter/unsubscribe` | Công khai | Đăng ký, hủy nhận ưu đãi qua email |
 | GET | `/newsletter/subscribers` | Admin | Danh sách email đăng ký |
-| GET | `/admin/dashboard` | Admin | Doanh thu, đơn theo trạng thái, 7 ngày gần nhất, bán chạy, sắp hết hàng |
+| GET | `/admin/dashboard` | Admin | Doanh thu, đơn theo trạng thái, 7 ngày gần nhất, bán chạy, sắp hết hàng, lý do hủy 30 ngày gần nhất |
 
 ## Quy tắc nghiệp vụ
 
@@ -145,12 +173,26 @@ Quyền trong các bảng dưới: **Công khai** là ai cũng gọi được, *
 
 **Đặt đơn.** Chạy trong một transaction MongoDB: đọc giá mới, trừ kho có điều kiện `stock >= số lượng`, dùng voucher, ghi lịch sử kho, lưu đơn. Một bước lỗi thì không lưu gì. Hai người cùng mua món cuối cùng thì chỉ một người thành công.
 
-**Trạng thái đơn.** `pending → confirmed → preparing → shipping → delivered`. Có thể hủy (`cancelled`) trước khi giao. Khách tự hủy được khi đơn còn `pending` hoặc `confirmed`. Hủy đơn thì trả hàng về kho và trả lượt voucher, mỗi việc đúng một lần.
+**Trạng thái đơn.** `pending → confirmed → preparing → shipping → delivered`. Admin hủy được (`cancelled`) ở mọi bước trước `delivered`. Khách tự hủy được khi đơn còn `pending` hoặc `confirmed`. Hủy đơn thì trả hàng về kho và trả lượt voucher, mỗi việc đúng một lần. Đơn đang giao mà không giao được cũng là hủy, nhưng admin phải ghi lý do và số thực trả lại kho của từng món, vì đồ tươi mang về có thể không bán lại được.
 
-**Thanh toán trả trước.** Đơn VNPay giữ hàng 15 phút, đơn chuyển khoản giữ 30 phút. Quá hạn chưa trả tiền thì đơn tự hủy. Đơn COD chưa được xác nhận sau 48 giờ cũng tự hủy. Đơn trả trước chưa thanh toán thì admin chưa xử lý được.
+**Thanh toán trả trước.** Đơn VNPay giữ hàng 15 phút, đơn chuyển khoản giữ 30 phút. Quá hạn chưa trả tiền thì đơn tự hủy. Đơn COD chưa được xác nhận sau 48 giờ cũng tự hủy. Mỗi tài khoản có tối đa 10 đơn COD chờ xác nhận, quá thì trả `409 COD_LIMIT`. Đơn trả trước chưa thanh toán thì admin chưa xử lý được.
 
-**Chuyển khoản VietQR.** Nội dung chuyển khoản là mã đơn. Khi SePay báo có tiền: báo trùng thì bỏ qua, chuyển thiếu thì không xác nhận, tiền đến khi đơn đã hủy hoặc đã trả thì ghi nhận cần hoàn tiền.
+**Chuyển khoản VietQR.** Nội dung chuyển khoản là mã đơn. Khi SePay báo có tiền:
+
+| Trường hợp | Xử lý | `result` |
+|---|---|---|
+| Đủ tiền | Đơn thành đã thanh toán | `PAID` |
+| Thiếu | Tính vào đơn, trang chuyển khoản hiện số còn thiếu. Lần đầu thiếu thì gia hạn giữ hàng thêm 15 phút, một lần duy nhất. Các khoản cộng lại đủ thì đơn được thanh toán | `UNDERPAID` |
+| Thừa | Đơn được thanh toán, phần thừa vào danh sách cần hoàn | `PAID` |
+| Đơn đã hủy hoặc đã trả | Khoản mới vào danh sách cần hoàn | `REFUND_REQUIRED` |
+| Trùng khoản admin đã xác nhận bằng tay | Không tính là tiền mới, không hoàn | `ALREADY_PAID` |
+| Báo lại cùng giao dịch | Bỏ qua | `ALREADY_DONE` |
+| Không tìm ra đơn, nội dung có chữ `FM` kèm số | Lưu vào mục Tiền chưa khớp đơn | `NOT_FOUND`, hoặc `IGNORED` khi mã viết sai dạng |
+
+Đơn hủy khi đã nhận một phần tiền thì phần đó vào danh sách cần hoàn. Mọi luồng tiền đi qua một hàm `settleOrder`, chạy trong transaction.
 
 **Voucher.** Ba lớp giới hạn: đối tượng (khách mới hay mọi khách), tổng lượt dùng, số lượt mỗi khách. Không vượt giới hạn kể cả khi nhiều người bấm cùng lúc.
 
-**Database tự kiểm tra.** 17 collection có luật `$jsonSchema`, chặn dữ liệu sai như kho âm hay tổng tiền không khớp, kể cả khi code có lỗi. Chi tiết xem [database.md](database.md).
+**Sổ kho.** Mỗi lần bán, trả lại hay chỉnh tay ghi một dòng `inventoryMovements` trong cùng transaction với việc đổi tồn. `reasonCode` là `nhap_hang` (chỉ tăng), `hong`, `mat` (chỉ giảm), `kiem_ke` hoặc `khac`, không bắt buộc. Hàng có từ trước khi có sổ được chốt bằng một dòng "Mở sổ ngày ..." (`npm run inventory:open`), sau đó tổng sổ phải bằng tồn.
+
+**Database tự kiểm tra.** 19 collection có luật `$jsonSchema`, chặn dữ liệu sai như kho âm hay tổng tiền không khớp, kể cả khi code có lỗi. Chi tiết xem [database.md](database.md).

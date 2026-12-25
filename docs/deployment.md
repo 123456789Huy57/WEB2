@@ -14,7 +14,7 @@ Các bước dưới chỉ cần làm một lần. Không đưa chuỗi kết n�
 
 ## 0. Chuẩn bị (một lần)
 
-1. Code đã ở nhánh `main` và `npm run test:b` qua hết.
+1. Code đã ở nhánh `main` và GitHub Actions xanh hết.
 2. Cập nhật luật kiểm tra trên Atlas: `cd backend` rồi `npm run db:setup` (không xóa dữ liệu).
 3. Atlas → **Network Access** có `0.0.0.0/0` (Render không có IP cố định).
 4. Atlas → **Database Access**: tạo user riêng cho server, ví dụ `render`, quyền `readWrite` trên `freshmart`. Lấy chuỗi `mongodb+srv://render:<mật khẩu>@...`.
@@ -34,7 +34,7 @@ Các bước dưới chỉ cần làm một lần. Không đưa chuỗi kết n�
 
 `SESSION_SECRET` Render tự sinh. Khi chưa điền `PAYMENT_PROVIDER` hoặc chưa có TMN code, backend vẫn dùng cổng mock để demo. Muốn VNPay sandbox thật, đặt `PAYMENT_PROVIDER=vnpay`, thêm `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` và dùng đúng `BACKEND_URL` public để VNPay gọi IPN/return.
 
-Chuyển khoản QR (tự xác nhận): tạo webhook SePay "Có tiền vào", URL `https://<backend>/api/payments/sepay/webhook`, xác thực API Key. Trên Render điền `BANK_CODE`, `BANK_ACCOUNT`, `BANK_HOLDER`, `SEPAY_API_KEY` (trùng API Key ở SePay). Đổi `paymentMethod` trong schema nên chạy `npm run db:setup` một lần với chuỗi Atlas của tài khoản quản trị.
+Chuyển khoản QR (tự xác nhận): tạo webhook SePay "Có tiền vào", URL `https://<backend>/api/payments/sepay/webhook`, xác thực API Key. Trên Render điền `BANK_CODE`, `BANK_ACCOUNT`, `BANK_HOLDER`, `SEPAY_API_KEY` (trùng API Key ở SePay). Trong webhook, phần **bỏ qua nếu nội dung không có mã thanh toán** phải tắt; bật thì khoản khách ghi sai mã không tới server và mục Tiền chưa khớp đơn luôn trống. Đổi `paymentMethod` trong schema nên chạy `npm run db:setup` một lần với chuỗi Atlas của tài khoản quản trị.
 
 3. Chờ deploy xong, mở `https://freshmart-api-j7f6.onrender.com/api/health` → thấy `"status":"ok"` và `"database":"connected"`.
    Nếu Render đặt tên khác (tên đã có người dùng), sửa hai dòng `destination` trong `frontend/vercel.json` cho đúng rồi commit.
@@ -60,6 +60,34 @@ Chuyển khoản QR (tự xác nhận): tạo webhook SePay "Có tiền vào", U
 - Thêm giỏ, đặt đơn COD; đặt đơn VNPay → cổng (giả lập) → quay về trang kết quả "đã thanh toán".
 - Admin: đổi trạng thái đơn, xem bảng luật "Thường được mua cùng" ở Tổng quan.
 - Chạy Lighthouse (Chrome DevTools → Lighthouse, chế độ Mobile) trên trang chủ.
+
+## 5. Tài khoản quản trị riêng
+
+Tài khoản `admin@freshmart.vn` ở trang đăng nhập là tài khoản demo, chỉ xem được. Muốn xử lý đơn trên bản thật thì tạo tài khoản riêng **trước khi** deploy bản 25/12/2026, trên máy của người quản trị:
+
+1. Trong `backend/.env` trên máy, đặt `MONGODB_URI` và `MONGODB_DB` là database của bản thật.
+2. `cd backend`, chạy `npm run create:admin` để xem đang có những tài khoản quản trị nào. Lệnh này không ghi gì.
+3. Chạy `npm run create:admin -- --apply`, nhập email (khác email demo), số điện thoại, họ tên và mật khẩu từ 12 ký tự. Mật khẩu không hiện trên màn hình.
+4. Đăng nhập thử ở `/dang-nhap`, rồi trả `backend/.env` về database dùng để phát triển.
+
+## 6. Nâng cấp lên bản 25/12/2026
+
+Bản cũ và bản mới chạy cùng nhau được trong lúc deploy, và web chạy đúng cả khi chưa chạy script dữ liệu nào. Không có biến môi trường mới.
+
+1. Sao lưu: `mongodump --uri="<chuỗi kết nối>" --db=freshmart --out=backup-<ngày>`. Khôi phục thử sang một tên khác để chắc bản sao dùng được: `mongorestore --uri="<chuỗi kết nối>" --nsFrom="freshmart.*" --nsTo="freshmart_thu.*" backup-<ngày>`, xem xong thì xóa `freshmart_thu`.
+2. Tạo tài khoản quản trị riêng (mục 5).
+3. **Backend trước, frontend sau.** Giao diện mới gọi các API chỉ có ở backend mới. Push lên `main` thì cả hai cùng deploy và Vercel thường xong trước, nên tạm thời trang quản trị có thể báo lỗi. Muốn tránh thì deploy Render trước rồi mới cho Vercel deploy.
+4. Khi `/api/health` của bản mới đã chạy và bản cũ đã tắt, chạy từng lệnh ở chế độ chỉ xem, đọc kết quả rồi mới thêm `-- --apply`:
+
+| Lệnh | Việc | Quay lui |
+|---|---|---|
+| `npm run migrate:payments` | Khoản chuyển thiếu của đơn đã hủy chuyển sang "cần hoàn tiền". Chạy lại một lần sau 35 phút, vì SePay có thể gửi lại trong khoảng 33 phút | `npm run migrate:payments -- --undo --apply` |
+| `npm run backfill:orders` | Thêm trường tìm kiếm và giờ phải giao cho đơn cũ | Lệnh ghi ở đầu file script |
+| `npm run inventory:open` | Mở sổ kho cho hàng có từ trước | Lệnh ghi ở đầu file script |
+
+5. Chạy `npm run check:stock`, kết quả mong đợi là `Lệch: 0`.
+
+Quay lui code: chọn bản deploy trước trên Render và Vercel. Dữ liệu bản mới ghi thì bản cũ vẫn đọc được, nhưng bản cũ không hiện khoản tiền chưa khớp và không cộng dồn khoản chuyển thiếu. Nếu quay lui sau khi đã có đơn trả thành nhiều lần, đối chiếu các đơn đó với sao kê.
 
 ## Lưu ý gói miễn phí
 
