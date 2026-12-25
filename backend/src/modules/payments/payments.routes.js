@@ -4,6 +4,7 @@ const v = require('../../lib/validation');
 const { requireAuth, requireAdmin } = require('../../middleware/auth');
 const service = require('./payments.service');
 const vnpay = require('./vnpay');
+const unmatched = require('./unmatched.service');
 
 // Khách bấm "Thanh toán": tạo giao dịch và nhận đường dẫn sang cổng thanh toán.
 router.post('/users/me/orders/:id/payments', requireAuth, async (req, res) => {
@@ -64,6 +65,15 @@ router.post('/admin/orders/:id/confirm-payment', requireAuth, requireAdmin, asyn
 router.get('/admin/payments/refunds', requireAuth, requireAdmin, async (req, res) => res.json(await service.listRefunds(req.query)));
 router.post('/admin/payments/:id/refund', requireAuth, requireAdmin, async (req, res) => {
   res.json(await service.markRefunded({ paymentId: v.id(req.params.id), actorId: req.user.id, body: req.body ?? {} }));
+});
+
+// Admin: tiền vào có dấu hiệu của đơn nhưng không khớp mã nào.
+router.get('/admin/payments/unmatched', requireAuth, requireAdmin, async (req, res) => res.json(await unmatched.list()));
+router.post('/admin/payments/unmatched/:id/match', requireAuth, requireAdmin, async (req, res) => {
+  res.json(await unmatched.matchToOrder({ id: v.id(req.params.id), actorId: req.user.id, body: req.body ?? {} }));
+});
+router.post('/admin/payments/unmatched/:id/ignore', requireAuth, requireAdmin, async (req, res) => {
+  res.json(await unmatched.ignore({ id: v.id(req.params.id), actorId: req.user.id, body: req.body ?? {} }));
 });
 
 module.exports = router;

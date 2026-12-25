@@ -6,6 +6,8 @@ const { HttpError } = require('../../lib/http-error');
 const env = require('../../config/env');
 const v = require('../../lib/validation');
 const vnpay = require('./vnpay');
+const { settleOrder, recordMoney, receivedFor } = require('./settle');
+const unmatched = require('./unmatched.service');
 
 const payments = () => getDatabase().collection('payments');
 const orders = () => getDatabase().collection('orders');
@@ -26,6 +28,8 @@ async function createPayment({ orderId, userId, ip }) {
   if (order.status === 'cancelled') throw new HttpError(409, 'ORDER_CANCELLED', 'Đơn đã hủy, không thể thanh toán.');
   if (order.paymentDueAt && order.paymentDueAt <= new Date().toISOString()) {
     await require('../orders/orders.service').expireUnpaid(); // hủy ngay để hoàn kho, không chờ lượt quét định kỳ
+    // Lượt quét cộng lại tiền trước khi hủy: các khoản lẻ đã đủ thì đơn thành đã thanh toán.
+    if ((await orders().findOne({ id: orderId }))?.paymentStatus === 'paid') throw new HttpError(409, 'ORDER_ALREADY_PAID', 'Đơn đã được thanh toán.');
     throw new HttpError(409, 'ORDER_PAYMENT_EXPIRED', 'Đơn đã quá hạn thanh toán và đã được hủy. Vui lòng đặt lại.');
   }
   if (order.paymentMethod === 'bank') return bankInstructions(order);
@@ -55,12 +59,13 @@ async function complete(query) {
       const paid = await orders().updateOne({ id: payment.orderId, paymentStatus: 'unpaid', status: { $ne: 'cancelled' } }, { $set: { paymentStatus: 'paid', paidAt: now, updatedAt: now } }, { session });
       // Đơn vừa bị hủy trong lúc khách đang thanh toán: ghi lại để admin hoàn tiền.
       if (!paid.modifiedCount) await payments().updateOne({ id: payment.id }, { $set: { status: 'refund_required' } }, { session });
+      await recordMoney(payment.orderId, session);
     });
   } finally { await session.endSession(); }
   return { code: r.success ? 'PAID' : 'FAILED', payment: await payments().findOne({ id: payment.id }) };
 }
 
-// Admin: các giao dịch cần hoàn tiền (khách trả tiền cho đơn đã hủy, hoặc đơn đã trả bị hủy).
+// Admin: các giao dịch cần hoàn tiền (đơn đã hủy, khách chuyển thừa, chuyển hai lần). responseCode cho biết lý do.
 async function listRefunds(query = {}) {
   const status = query.status === 'refunded' ? 'refunded' : 'refund_required';
   const items = await payments().find({ status }, { projection: { _id: 0 } }).sort({ updatedAt: -1 }).limit(200).toArray();
@@ -85,7 +90,9 @@ async function markRefunded({ paymentId, actorId, body = {} }) {
         { $set: { status: 'refunded', refundedAt: now, refundedBy: actorId, refundNote: note, updatedAt: now } },
         { session, returnDocument: 'after' },
       );
-      await orders().updateOne({ id: payment.orderId, status: 'cancelled', paymentStatus: 'paid' }, { $set: { paymentStatus: 'refunded', updatedAt: now } }, { session });
+      // Đơn có thể có nhiều khoản cần hoàn: chỉ ghi "đã hoàn tiền" khi không còn khoản nào.
+      const order = await recordMoney(payment.orderId, session);
+      if (order?.status === 'cancelled' && !order.refundDue) await orders().updateOne({ id: order.id }, { $set: { paymentStatus: 'refunded', updatedAt: now } }, { session });
     });
   } finally { await session.endSession(); }
   const { _id, ...publicPayment } = result;
@@ -97,12 +104,14 @@ async function markRefunded({ paymentId, actorId, body = {} }) {
 const transferContent = orderCode => orderCode.replace(/-/g, '');
 const CODE_IN_TEXT = /FM-?(\d{8})-?([A-HJ-NP-Z2-9]{8})/i;
 
-function bankInstructions(order) {
+// `amount` là số cần chuyển ngay lúc này (đã trừ phần đã nhận), mã QR điền sẵn đúng số đó.
+async function bankInstructions(order) {
   const b = env.bank;
   if (!b.enabled) throw new HttpError(503, 'PAYMENT_NOT_CONFIGURED', 'Cửa hàng chưa bật chuyển khoản QR.');
+  const received = await receivedFor(order.id), amount = Math.max(0, order.total - received);
   const content = transferContent(order.orderCode);
-  const qrUrl = `https://qr.sepay.vn/img?${new URLSearchParams({ acc: b.account, bank: b.code, amount: String(order.total), des: content, template: 'compact' })}`;
-  return { provider: 'bank', qrUrl, bankCode: b.code, account: b.account, holder: b.holder, amount: order.total, content, dueAt: order.paymentDueAt };
+  const qrUrl = `https://qr.sepay.vn/img?${new URLSearchParams({ acc: b.account, bank: b.code, amount: String(amount), des: content, template: 'compact' })}`;
+  return { provider: 'bank', qrUrl, bankCode: b.code, account: b.account, holder: b.holder, amount, total: order.total, received, content, dueAt: order.paymentDueAt };
 }
 
 // SePay gửi header "Authorization: Apikey <khóa>". So sánh theo thời gian cố định để không lộ khóa qua độ trễ.
@@ -113,39 +122,29 @@ function sepayAuthorized(header = '') {
   return timingSafeEqual(digest(String(header).replace(/^apikey\s+/i, '').trim()), digest(key));
 }
 
-// Mỗi giao dịch SePay chỉ ghi một lần (txnRef = SEPAY<id>, unique). Đủ tiền thì đơn thành đã thanh toán;
-// thiếu tiền ghi "failed" để admin xem; đơn đã hủy/đã trả thì ghi "refund_required" để admin hoàn tiền.
+// Mỗi giao dịch SePay chỉ ghi một lần (txnRef = SEPAY<id>, unique). Cộng dồn, thừa, thiếu, hoàn: xem settle.js.
+// Có dấu hiệu là tiền của đơn nhưng không đọc được mã hoặc không có đơn đó: lưu vào unmatchedTransfers để admin gán.
 async function sepayWebhook(body = {}) {
   if (body.transferType !== 'in') return { code: 'IGNORED' };
   const amount = Number(body.transferAmount);
-  const match = CODE_IN_TEXT.exec(`${body.code ?? ''} ${body.content ?? ''} ${body.description ?? ''}`);
-  if (!match || !Number.isInteger(amount) || amount <= 0 || body.id === undefined) return { code: 'IGNORED' };
-  const orderCode = `FM-${match[1]}-${match[2].toUpperCase()}`;
-  const order = await orders().findOne({ orderCode });
-  if (!order) return { code: 'NOT_FOUND' };
-  const now = new Date().toISOString(), id = `pay-${randomUUID()}`, txnRef = `SEPAY${body.id}`;
-  const base = { _id: id, id, orderId: order.id, orderCode, userId: order.userId, provider: 'sepay', txnRef, amount, transactionNo: String(body.referenceCode ?? body.id), content: String(body.content ?? '').slice(0, 300), createdAt: now, updatedAt: now };
-  let code = 'PAID';
+  if (!Number.isInteger(amount) || amount <= 0 || body.id === undefined) return { code: 'IGNORED' };
+  const text = `${body.code ?? ''} ${body.content ?? ''} ${body.description ?? ''}`;
+  const txnRef = `SEPAY${body.id}`, transactionNo = String(body.referenceCode ?? body.id);
+  const match = CODE_IN_TEXT.exec(text);
+  const orderCode = match ? `FM-${match[1]}-${match[2].toUpperCase()}` : null;
+  const order = orderCode ? await orders().findOne({ orderCode }, { projection: { id: 1 } }) : null;
+  if (!order) {
+    const saved = await unmatched.remember({ txnRef, amount, transactionNo, text });
+    return { code: saved === 'DUPLICATE' ? 'ALREADY_DONE' : match ? 'NOT_FOUND' : 'IGNORED' };
+  }
+  const id = `pay-${randomUUID()}`;
+  const incoming = { _id: id, id, provider: 'sepay', txnRef, amount, transactionNo, content: String(body.content ?? '').slice(0, 300) };
   const session = getMongoClient().startSession();
+  let code;
   try {
     await session.withTransaction(async () => {
-      if (await payments().findOne({ txnRef }, { session })) { code = 'ALREADY_DONE'; return; }
-      if (amount < order.total) { code = 'UNDERPAID'; await payments().insertOne({ ...base, status: 'failed', responseCode: 'UNDERPAID' }, { session }); return; }
-      const paid = await orders().updateOne(
-        { id: order.id, paymentStatus: 'unpaid', status: { $ne: 'cancelled' } },
-        { $set: { paymentStatus: 'paid', paidAt: now, updatedAt: now } }, { session },
-      );
-      let status = 'paid';
-      if (!paid.modifiedCount) {
-        // Admin đã xác nhận tay trước khi SePay báo: đây chính là khoản tiền đó, không phải trả hai lần.
-        const fresh = await orders().findOne({ id: order.id }, { session });
-        const manualOnly = fresh.status !== 'cancelled' && fresh.paymentStatus === 'paid'
-          && await payments().findOne({ orderId: order.id, provider: 'manual', status: 'paid' }, { session })
-          && !(await payments().findOne({ orderId: order.id, provider: 'sepay', status: 'paid' }, { session }));
-        if (manualOnly) code = 'ALREADY_PAID';
-        else { code = 'REFUND_REQUIRED'; status = 'refund_required'; }
-      }
-      await payments().insertOne({ ...base, status, ...(status === 'paid' ? { paidAt: now } : {}), ...(code === 'ALREADY_PAID' ? { responseCode: 'MANUAL_FIRST' } : {}) }, { session });
+      if (await payments().findOne({ txnRef }, { session }) || await unmatched.exists(txnRef, session)) { code = 'ALREADY_DONE'; return; }
+      ({ code } = await settleOrder(order.id, session, { incoming }));
     });
   } catch (error) {
     if (error?.code === 11000) return { code: 'ALREADY_DONE' }; // SePay gửi lại cùng lúc
@@ -154,20 +153,18 @@ async function sepayWebhook(body = {}) {
   return { code, orderCode };
 }
 
-// Admin xác nhận tay khi đã thấy tiền trong app ngân hàng (SePay báo trễ hoặc khách ghi sai nội dung).
+// Admin xác nhận tay khi đã thấy đủ tiền trong app ngân hàng (SePay báo trễ hoặc khách ghi sai nội dung).
+// Đã nhận một phần thì dòng xác nhận tay chỉ ghi phần còn thiếu.
 async function confirmBankManually({ orderId, actorId }) {
-  const order = await orders().findOne({ id: orderId });
-  if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-  if (order.paymentMethod !== 'bank') throw new HttpError(409, 'PAYMENT_NOT_BANK', 'Chỉ xác nhận tay cho đơn chuyển khoản.');
-  if (order.paymentStatus === 'paid') return { orderId, paymentStatus: 'paid' };
-  if (order.status === 'cancelled') throw new HttpError(409, 'ORDER_CANCELLED', 'Đơn đã hủy.');
-  const now = new Date().toISOString(), id = `pay-${randomUUID()}`;
   const session = getMongoClient().startSession();
   try {
     await session.withTransaction(async () => {
-      const paid = await orders().updateOne({ id: orderId, paymentStatus: 'unpaid', status: { $ne: 'cancelled' } }, { $set: { paymentStatus: 'paid', paidAt: now, updatedAt: now } }, { session });
-      if (!paid.modifiedCount) throw new HttpError(409, 'ORDER_CHANGED', 'Đơn vừa được cập nhật. Tải lại rồi thử lại.');
-      await payments().insertOne({ _id: id, id, orderId, orderCode: order.orderCode, userId: order.userId, provider: 'manual', txnRef: `MANUAL${orderId}`, amount: order.total, status: 'paid', paidAt: now, confirmedBy: actorId, createdAt: now, updatedAt: now }, { session });
+      const order = await orders().findOne({ id: orderId }, { session });
+      if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+      if (order.paymentMethod !== 'bank') throw new HttpError(409, 'PAYMENT_NOT_BANK', 'Chỉ xác nhận tay cho đơn chuyển khoản.');
+      if (order.paymentStatus === 'paid') return;
+      if (order.status === 'cancelled') throw new HttpError(409, 'ORDER_CANCELLED', 'Đơn đã hủy.');
+      await settleOrder(orderId, session, { manualBy: actorId });
     });
   } finally { await session.endSession(); }
   return { orderId, paymentStatus: 'paid' };

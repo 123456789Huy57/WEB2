@@ -6,7 +6,7 @@ const { collections } = require('../src/config/schema');
 const { toVoucher } = require('../scripts/seed-vouchers');
 const data = name => require(`../../frontend/public/data/${name}.json`);
 
-const bsonOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'boolean' ? 'bool' : typeof v === 'number' ? 'number' : typeof v;
+const bsonOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : v instanceof Date ? 'date' : typeof v === 'boolean' ? 'bool' : typeof v === 'number' ? 'number' : typeof v;
 function schemaErrors(s, v, at = '$') {
   const errs = [];
   if (s.bsonType && ![].concat(s.bsonType).includes(bsonOf(v))) return [`${at}: kiểu ${bsonOf(v)}`];
@@ -90,4 +90,11 @@ test('sản phẩm và voucher: chặn kho âm, giá giảm sai, vượt suất'
   assert.ok(check('vouchers', { ...v, usageLimit: 500, usedCount: 501 }).length, 'vượt 500 suất');
   assert.ok(check('vouchers', { ...v, discountType: 'percent', discountValue: 150 }).length, 'giảm quá 100%');
   assert.deepEqual(check('vouchers', { ...v, usageLimit: null, usedCount: 9999 }), [], 'không giới hạn suất');
+});
+
+test('tiền chưa khớp đơn: cần đoạn mã và trạng thái hợp lệ; hạn xóa phải là kiểu Date', () => {
+  const row = { id: 'SEPAY1', amount: 100000, hint: 'FM20261225', status: 'open', createdAt: '2026-12-25T00:00:00.000Z' };
+  expectValid('unmatchedTransfers', [row, { ...row, status: 'ignored', reason: 'Đã trả lại', expireAt: new Date() }]);
+  assert.ok(check('unmatchedTransfers', { ...row, expireAt: '2026-12-25' }).length, 'chuỗi ngày không dùng để tự xóa được');
+  assert.ok(check('unmatchedTransfers', { ...row, status: 'moi' }).length);
 });

@@ -9,8 +9,9 @@ const CUSTOMER_CANCEL_STATUSES = ['pending', 'confirmed'];
 const PAYMENT_METHODS = ['cod', 'vnpay', 'bank'];
 const ONLINE_METHODS = ['vnpay', 'bank']; // trả trước: giữ hàng có hạn, chưa trả thì chưa xử lý đơn
 const BANK_TIMEOUT_MINUTES = 30; // chuyển khoản cần thêm thời gian mở app ngân hàng
+const PARTIAL_EXTEND_MINUTES = 15; // khách chuyển thiếu thì được thêm chừng này phút, một lần cho mỗi đơn
 const PAYMENT_TIMEOUT_MINUTES = 15; // đơn VNPay giữ hàng tối đa chừng này phút nếu khách chưa trả tiền
 const shippingFee = subtotal => subtotal === 0 || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
 const salePrice = p => p.sale_price > 0 && p.sale_price < p.price ? p.sale_price : p.price;
 const quantityStep = p => p.unit.toLowerCase() === 'kg' ? 0.5 : 1;
-module.exports = { SHIPPING_FEE, FREE_SHIPPING_FROM, ORDER_FLOW, TRANSITIONS, CUSTOMER_CANCEL_STATUSES, PAYMENT_METHODS, ONLINE_METHODS, PAYMENT_TIMEOUT_MINUTES, BANK_TIMEOUT_MINUTES, shippingFee, salePrice, quantityStep };
+module.exports = { SHIPPING_FEE, FREE_SHIPPING_FROM, ORDER_FLOW, TRANSITIONS, CUSTOMER_CANCEL_STATUSES, PAYMENT_METHODS, ONLINE_METHODS, PAYMENT_TIMEOUT_MINUTES, BANK_TIMEOUT_MINUTES, PARTIAL_EXTEND_MINUTES, shippingFee, salePrice, quantityStep };

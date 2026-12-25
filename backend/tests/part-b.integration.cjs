@@ -427,7 +427,10 @@ test('Chuyển khoản QR, tự xác nhận qua webhook SePay', async t => {
     assert.equal((await hook(body)).data.result, 'ALREADY_DONE');
     assert.equal((await c.get(`/api/users/me/orders/${o.id}`)).data.paymentStatus, 'paid');
     assert.equal((await step(o, 'confirmed', 'pending')).data.status, 'confirmed', 'đã nhận tiền thì xử lý đơn được');
-    assert.equal(await db.getDatabase().collection('payments').countDocuments({ orderId: o.id, status: 'paid' }), 1);
+    // Khoản thiếu trước đó cũng là tiền thật: tính vào đơn, phần vượt tổng đơn vào danh sách hoàn (chi tiết ở money.integration.cjs).
+    const rows = await db.getDatabase().collection('payments').find({ orderId: o.id }).toArray();
+    const total = status => rows.filter(r => r.status === status).reduce((s, r) => s + r.amount, 0);
+    assert.deepEqual([total('paid'), total('refund_required')], [o.total, o.total - 1000]);
   });
 
   await t.test('tiền vào cho đơn đã hủy cần hoàn tiền; admin xác nhận tay được', async () => {

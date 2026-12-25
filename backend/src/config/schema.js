@@ -71,6 +71,7 @@ const collections = {
         },
         subtotal: money, shippingFee: money, productDiscount: money, shippingDiscount: money, discount: money, total: money,
         voucherCode: strOrNull,
+        amountReceived: money, refundDue: money, settleSeq: num, paymentExtendedAt: str,
         paymentMethod: { enum: ['cod', 'vnpay', 'bank'] }, paymentStatus: { enum: ['unpaid', 'paid', 'refunded'] }, paidAt: strOrNull, paymentDueAt: str,
         status: { enum: ORDER_STATUSES },
         history: {
@@ -205,9 +206,20 @@ const collections = {
     schema: {
       required: ['id', 'orderId', 'userId', 'provider', 'txnRef', 'amount', 'status', 'createdAt'],
       properties: {
-        id: str, orderId: str, orderCode: str, userId: str, provider: { enum: ['vnpay', 'mock', 'sepay', 'manual'] }, txnRef: str, amount: positive,
+        id: str, orderId: str, orderCode: str, userId: str, provider: { enum: ['vnpay', 'mock', 'sepay', 'manual'] }, txnRef: str, amount: positive, transferAmount: positive, migratedAt: str,
         status: { enum: ['pending', 'paid', 'failed', 'refund_required', 'refunded'] }, responseCode: str, transactionNo: str, paidAt: str, content: str, confirmedBy: str,
         refundedAt: str, refundedBy: str, refundNote: str, createdAt: str, updatedAt: str,
+      },
+    },
+  },
+
+  // Tiền vào có dấu hiệu của đơn nhưng chưa khớp đơn nào. expireAt chỉ có khi đã xử lý xong.
+  unmatchedTransfers: {
+    schema: {
+      required: ['id', 'amount', 'hint', 'status', 'createdAt'],
+      properties: {
+        id: str, amount: positive, hint: { bsonType: 'string', maxLength: 40 }, transactionNo: str, status: { enum: ['open', 'matched', 'ignored'] },
+        orderId: str, orderCode: str, reason: str, handledBy: str, handledAt: str, expireAt: { bsonType: 'date' }, createdAt: str,
       },
     },
   },

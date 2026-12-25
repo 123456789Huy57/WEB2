@@ -10,14 +10,17 @@ const { priceCart, totals } = require('./pricing');
 const cart = require('../cart/cart.service');
 const vouchers = require('../vouchers/vouchers.service');
 const inventory = require('../inventory/inventory.service');
+const { settleOrder } = require('../payments/settle');
 
 const orders = () => getDatabase().collection('orders');
 const products = () => getDatabase().collection('products');
 const STATUSES = [...ORDER_FLOW, 'cancelled'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const publicOrder = ({ _id, idempotencyKey, requestHash, stockRestored, ...order }) => order;
-const payments = () => getDatabase().collection('payments');
+// Trường nội bộ: không trả ra API ở bất kỳ đâu (cả một đơn lẫn danh sách).
+const INTERNAL = ['_id', 'idempotencyKey', 'requestHash', 'stockRestored', 'settleSeq', 'paymentExtendedAt'];
+const HIDE = Object.fromEntries(INTERNAL.map(k => [k, 0]));
+const publicOrder = order => Object.fromEntries(Object.entries(order).filter(([k]) => !INTERNAL.includes(k)));
 const SYSTEM_ACTOR = 'system';
 const COD_STALE_HOURS = 48;
 
@@ -128,7 +131,7 @@ async function createOrder(req) {
 }
 
 // Chuyển trạng thái dùng chung cho khách hủy và admin xử lý đơn.
-async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expireUnpaid: onlyUnpaid = false }) {
+async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expireUnpaid: onlyUnpaid = false, dueBefore }) {
   if (!STATUSES.includes(to)) v.bad('Trạng thái không hợp lệ.');
   const session = getMongoClient().startSession();
   let result;
@@ -138,6 +141,8 @@ async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expir
       const order = await orders().findOne({ id: orderId, ...(ownerId ? { userId: ownerId } : {}) }, { session });
       if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
       if (ownerId && order.status === 'cancelled' && to === 'cancelled') { result = order; return; } // hủy lần hai: trả lại đơn
+      // Lượt quét chọn đơn từ trước: khách có thể vừa chuyển thêm và được gia hạn, nên phải xem lại hạn ngay trong transaction.
+      if (dueBefore && !(order.paymentDueAt <= dueBefore)) throw new HttpError(409, 'ORDER_CHANGED', 'Đơn vừa được gia hạn thanh toán.');
       if (onlyUnpaid && order.paymentStatus !== 'unpaid') throw new HttpError(409, 'ORDER_ALREADY_PAID', 'Đơn vừa được thanh toán.');
       if (expectedStatus && order.status !== expectedStatus) throw new HttpError(409, 'ORDER_CHANGED', 'Đơn vừa được cập nhật bởi người khác. Tải lại để xem trạng thái mới.', [{ status: order.status }]);
       if (ownerId && order.paymentStatus === 'paid') throw new HttpError(409, 'ORDER_PAID_CONTACT_SUPPORT', 'Đơn đã thanh toán online. Liên hệ cửa hàng để hủy và hoàn tiền.');
@@ -151,7 +156,7 @@ async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expir
       // Chỉ COD mới thu tiền lúc giao. VNPay đã có paidAt từ lúc cổng thanh toán xác nhận.
       if (to === 'delivered' && order.paymentMethod === 'cod') Object.assign(set, { paymentStatus: 'paid', paidAt: now });
       if (to === 'cancelled') set.stockRestored = true;
-      const updated = await orders().findOneAndUpdate(
+      let updated = await orders().findOneAndUpdate(
         { id: orderId, status: order.status, paymentStatus: order.paymentStatus, ...(to === 'cancelled' ? { stockRestored: { $ne: true } } : {}) },
         { $set: set, $push: { history: { from: order.status, to, actorId: actor, at: now } } },
         { session, returnDocument: 'after' },
@@ -160,10 +165,8 @@ async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expir
       if (to === 'cancelled') {
         await inventory.restoreForOrder({ items: order.items, orderId, actorId: actor, session, now });
         await vouchers.release({ orderId, session, now });
-        // Hủy đơn đã thanh toán online: đánh dấu giao dịch cần hoàn tiền để admin xử lý.
-        if (order.paymentStatus === 'paid') {
-          await payments().updateMany({ orderId, status: 'paid' }, { $set: { status: 'refund_required', updatedAt: now } }, { session });
-        }
+        // Mọi khoản đã nhận cho đơn (đủ hay mới một phần) chuyển sang cần hoàn tiền để admin xử lý.
+        updated = await settleOrder(orderId, session, { now }).then(r => r.order);
       }
       if (to === 'delivered') {
         for (const item of order.items) await products().updateOne({ id: item.productId }, { $inc: { sold_count: item.quantity } }, { session });
@@ -176,34 +179,42 @@ async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expir
   return publicOrder(result);
 }
 
+async function inTransaction(fn) {
+  const session = getMongoClient().startSession();
+  try { return await session.withTransaction(() => fn(session)); } finally { await session.endSession(); }
+}
+
 // Hủy các đơn trả trước quá hạn mà khách chưa trả tiền, và đơn COD bị bỏ quên: hoàn kho và lượt voucher. Chạy định kỳ.
 async function expireUnpaid(now = new Date()) {
   const due = await orders().find(
     { paymentMethod: { $in: ONLINE_METHODS }, paymentStatus: 'unpaid', status: 'pending', paymentDueAt: { $lte: now.toISOString() } },
-    { projection: { id: 1 } },
+    { projection: { id: 1, paymentMethod: 1 } },
   ).limit(100).toArray();
   let expired = 0;
-  for (const { id } of due) {
+  // Một đơn gặp lỗi lạ thì ghi log rồi xử lý tiếp đơn sau, không để một đơn chặn cả lượt quét.
+  const expire = async (id, options) => {
     try {
-      await changeStatus({ orderId: id, to: 'cancelled', expectedStatus: 'pending', actor: SYSTEM_ACTOR, expireUnpaid: true });
+      await changeStatus({ orderId: id, to: 'cancelled', expectedStatus: 'pending', actor: SYSTEM_ACTOR, expireUnpaid: true, ...options });
       expired += 1;
     } catch (error) {
-      if (!(error instanceof HttpError)) throw error; // đơn vừa được trả tiền hoặc vừa đổi trạng thái: bỏ qua
+      if (error instanceof HttpError) return; // đơn vừa được trả tiền, gia hạn hoặc đổi trạng thái: bỏ qua
+      console.error(`Không hủy được đơn quá hạn ${id}:`, error.codeName || error.name);
     }
+  };
+  for (const { id, paymentMethod } of due) {
+    // Cộng lại tiền trước khi hủy: đơn cũ có thể đã nhận đủ qua nhiều khoản lẻ mà bản cũ không cộng.
+    if (paymentMethod === 'bank') {
+      try { await inTransaction(session => settleOrder(id, session)); }
+      catch (error) { console.error(`Không chốt được tiền của đơn ${id}:`, error.codeName || error.name); continue; }
+    }
+    await expire(id, { dueBefore: now.toISOString() });
   }
   // Đơn COD chờ xác nhận quá 48 giờ (khách đặt thử rồi bỏ, cửa hàng không liên lạc được): hủy để trả hàng về kho.
   const stale = await orders().find(
     { paymentMethod: 'cod', status: 'pending', createdAt: { $lte: new Date(now.getTime() - COD_STALE_HOURS * 3600000).toISOString() } },
     { projection: { id: 1 } },
   ).limit(100).toArray();
-  for (const { id } of stale) {
-    try {
-      await changeStatus({ orderId: id, to: 'cancelled', expectedStatus: 'pending', actor: SYSTEM_ACTOR, expireUnpaid: true });
-      expired += 1;
-    } catch (error) {
-      if (!(error instanceof HttpError)) throw error;
-    }
-  }
+  for (const { id } of stale) await expire(id);
   return expired;
 }
 
@@ -223,9 +234,8 @@ function listFilter(query, base) {
 async function list(query, base = {}) {
   const { page, pageSize } = v.page(query);
   const filter = listFilter(query, base);
-  const projection = { _id: 0, idempotencyKey: 0, requestHash: 0, stockRestored: 0 };
   const [items, total] = await Promise.all([
-    orders().find(filter, { projection }).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),
+    orders().find(filter, { projection: HIDE }).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),
     orders().countDocuments(filter),
   ]);
   return { items, page, pageSize, total };

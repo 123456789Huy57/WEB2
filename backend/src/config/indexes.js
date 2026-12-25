@@ -46,6 +46,9 @@ async function ensureIndexes() {
     db.collection('subscribers').createIndex({ unsubscribeTokenHash: 1 }),
     db.collection('subscribers').createIndex({ status: 1, createdAt: -1 }),
     db.collection('payments').createIndex({ orderId: 1, createdAt: -1 }),
+    db.collection('unmatchedTransfers').createIndex({ id: 1 }, { unique: true }),
+    db.collection('unmatchedTransfers').createIndex({ status: 1, createdAt: -1 }),
+    db.collection('unmatchedTransfers').createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }), // chưa xử lý thì không có expireAt nên không bị xóa
   ]);
 }
 module.exports = { ensureIndexes };
