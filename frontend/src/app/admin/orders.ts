@@ -46,11 +46,11 @@ interface RefundPayment { id: string; orderCode: string; txnRef: string; transac
         <button class="tab" type="button" [attr.aria-pressed]="filter() === t.key" (click)="filter.set(t.key)">{{ t.label }} <span class="num">({{ t.n }})</span></button>
       }
     </div>
-    <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
+    <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl tbl-orders">
       <thead><tr><th>Mã đơn</th><th>Thời gian</th><th>Khách hàng</th><th class="r">Tổng</th><th>Thanh toán</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody>
         @for (o of list(); track o.orderCode) {
-          <tr [class.dim]="o.status === 'cancelled'">
+          <tr class="row" [class.dim]="o.status === 'cancelled'">
             <td class="num"><b>{{ o.orderCode }}</b></td>
             <td class="num">{{ o.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
             <td>{{ o.customer.name }}<br><span class="small muted num">{{ o.customer.phone }}</span></td>
@@ -61,7 +61,7 @@ interface RefundPayment { id: string; orderCode: string; txnRef: string; transac
                 @for (s of statusKeys; track s) { <option [value]="s" [selected]="s === o.status">{{ st[s] }}</option> }
               </select>
             </td>
-            <td class="r">
+            <td class="r act">
               @if (waitingPayment(o) && o.paymentMethod === 'bank') { <button class="btn btn-stone btn-sm" type="button" [disabled]="refunding() === o.id" (click)="confirmPaid(o)">Đã nhận tiền</button> }
               @else if (waitingPayment(o)) { <span class="small muted">Chờ khách thanh toán</span> }
               @else if (next(o); as n) { <button class="btn btn-forest btn-sm" type="button" (click)="set(o, n)">{{ st[n] }}</button> }

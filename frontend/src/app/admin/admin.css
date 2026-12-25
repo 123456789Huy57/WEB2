@@ -83,3 +83,28 @@
 .rules-src .tab .num { font-family: var(--sans); font-size: 14px; font-weight: 600; opacity: .7; }
 .rules-foot { display: grid; gap: 4px; margin: 14px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .rules-foot b { color: var(--ink); font-weight: 600; }
+.stat dd.num { white-space: nowrap; }
+/* Bảng đơn hàng: nút chuyển trạng thái luôn thấy khi bảng phải cuộn ngang */
+.tbl-orders .act { white-space: nowrap; }
+@media (min-width: 861px) {
+  .tbl-orders .row .act { position: sticky; right: 0; background: var(--paper); }
+  .tbl-orders th, .tbl-orders .row td { padding-inline: 8px; }
+  .tbl-orders .row td:nth-child(2) { white-space: normal; min-width: 88px; }
+  .tbl-orders .row select { width: 138px; }
+}
+/* Điện thoại: mỗi đơn là một khối, không phải cuộn ngang */
+@media (max-width: 860px) {
+  .tbl-orders, .tbl-orders tbody { display: block; }
+  .tbl-orders thead { display: none; }
+  .tbl-orders tr { display: block; }
+  .tbl-orders .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 16px 0; border-bottom: 1px solid var(--stone-2); }
+  .tbl-orders .row td { padding: 0; border: 0; }
+  .tbl-orders .row td:nth-child(4) { grid-area: 1 / 2; font-weight: 600; }
+  .tbl-orders .row td:nth-child(2) { grid-area: 2 / 1; }
+  .tbl-orders .row td:nth-child(3) { grid-area: 3 / 1; }
+  .tbl-orders .row td:nth-child(5) { grid-area: 2 / 2 / span 2; text-align: right; }
+  .tbl-orders .row td:nth-child(6), .tbl-orders .row .act { grid-column: 1 / -1; }
+  .tbl-orders .row select { width: 100%; height: 44px; }
+  .tbl-orders .row .act { display: flex; align-items: center; justify-content: space-between; }
+  .tbl-orders td[colspan] { display: block; }
+}
