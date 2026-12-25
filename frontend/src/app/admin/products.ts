@@ -31,7 +31,7 @@ const PAGE = 20;
       </select>
     </div>
     <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
-      <thead><tr><th></th><th>Sản phẩm</th><th>Quầy</th><th class="r">Giá</th><th class="r">Giá giảm</th><th class="r">Tồn</th><th>Trạng thái</th><th></th></tr></thead>
+      <thead><tr><th><span class="sr">Ảnh</span></th><th>Sản phẩm</th><th>Quầy</th><th class="r">Giá</th><th class="r">Giá giảm</th><th class="r">Tồn</th><th>Trạng thái</th><th><span class="sr">Thao tác</span></th></tr></thead>
       <tbody>
         @for (p of paged(); track p.id) {
           <tr [class.dim]="p.active === false">

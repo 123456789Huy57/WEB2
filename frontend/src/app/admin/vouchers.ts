@@ -16,7 +16,7 @@ import { VndPipe } from '../shared/vnd.pipe';
       <button class="btn btn-forest" type="button" (click)="edit(null)">Tạo mã mới</button>
     </div>
     <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
-      <thead><tr><th>Mã</th><th>Nội dung</th><th class="r">Mức giảm</th><th class="r">Đơn tối thiểu</th><th>Hiệu lực</th><th class="r">Đã dùng</th><th>Trạng thái</th><th></th></tr></thead>
+      <thead><tr><th>Mã</th><th>Nội dung</th><th class="r">Mức giảm</th><th class="r">Đơn tối thiểu</th><th>Hiệu lực</th><th class="r">Đã dùng</th><th>Trạng thái</th><th><span class="sr">Thao tác</span></th></tr></thead>
       <tbody>
         @for (v of list(); track v.code) {
           <tr [class.dim]="!v.isActive">

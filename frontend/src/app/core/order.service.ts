@@ -12,8 +12,7 @@ import { Cancellation, CancelReason, CheckoutInfo, Order, OrderStatus, Product, 
 export const ORDER_STATUS: Record<OrderStatus, string> = {
   pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', preparing: 'Đang soạn hàng', shipping: 'Đang giao', delivered: 'Đã giao', cancelled: 'Đã hủy'
 };
-/** Thứ tự trạng thái để admin chuyển bước tiếp theo */
-export const STATUS_FLOW: OrderStatus[] = ['pending', 'confirmed', 'preparing', 'shipping', 'delivered'];
+export { STATUS_FLOW } from './order-rules';
 export const PAYMENT_LABEL = { cod: 'Tiền mặt khi nhận', vnpay: 'VNPay', bank: 'Chuyển khoản QR' } as const;
 /** Lý do hủy hiện ở trang quản trị, theo thứ tự hay gặp khi giao hàng */
 export const CANCEL_REASON: Record<CancelReason, string> = {
@@ -47,15 +46,13 @@ export class OrderService {
   /** Cửa hàng có bật chuyển khoản QR không (backend chỉ bật khi đã cấu hình SePay) */
   readonly bankEnabled = signal(false);
   private mineRaw = signal<Order[]>([]);
-  private adminRaw = signal<Order[]>([]);
   readonly loading = signal(false);
   /** loading: chưa biết khách có đơn hay chưa (hiện khung chờ, không hiện "chưa có đơn") */
   readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   /** Khóa đặt đơn của lần bấm hiện tại: bấm lại / mạng chập chờn gửi lại vẫn chỉ tạo một đơn */
   private pendingKey: string | null = null;
 
-  /** Admin: tất cả đơn gần nhất; khách: đơn của mình. Mới nhất trước. */
-  readonly all = computed(() => (this.auth.isAdmin() ? this.adminRaw() : this.mineRaw()).map(o => this.view(o)));
+  /** Đơn của tài khoản đang đăng nhập, mới nhất trước. Danh sách đơn của trang quản trị nằm ở AdminOrdersService. */
   readonly mine = computed(() => this.mineRaw().map(o => this.view(o)));
 
   constructor() {
@@ -64,16 +61,11 @@ export class OrderService {
   }
 
   async reload(u: User | null = this.auth.user()): Promise<void> {
-    if (!u) { this.mineRaw.set([]); this.adminRaw.set([]); this.status.set('loading'); return; }
+    if (!u) { this.mineRaw.set([]); this.status.set('loading'); return; }
     if (this.status() === 'error') this.status.set('loading');
     this.loading.set(true);
     try {
-      const [mine, admin] = await Promise.all([
-        firstValueFrom(this.http.get<Page<Order>>('/api/users/me/orders?pageSize=100')),
-        u.role === 'admin' ? firstValueFrom(this.http.get<Page<Order>>('/api/admin/orders?pageSize=100')) : Promise.resolve(null)
-      ]);
-      this.mineRaw.set(mine.items);
-      if (admin) this.adminRaw.set(admin.items);
+      this.mineRaw.set((await firstValueFrom(this.http.get<Page<Order>>('/api/users/me/orders?pageSize=100'))).items);
       this.status.set('ready');
     } catch { if (this.status() !== 'ready') this.status.set('error'); // đã có danh sách thì giữ nguyên
     } finally { this.loading.set(false); }
@@ -87,7 +79,7 @@ export class OrderService {
   readonly bought = computed(() => boughtBefore(this.mineRaw()).map(b => this.products.get(b.productId)).filter((p): p is Product => !!p && p.active !== false));
   /** Tìm trong đơn của tài khoản đang đăng nhập */
   lookup(code: string): OrderView | undefined { const c = code.trim().toUpperCase(); return this.mine().find(o => o.orderCode === c); }
-  byCode(code: string): OrderView | undefined { return this.all().find(o => o.orderCode === code) ?? this.mine().find(o => o.orderCode === code); }
+  byCode(code: string): OrderView | undefined { return this.mine().find(o => o.orderCode === code); }
 
   /** Đặt đơn COD. Server đọc giỏ trong session, tính tiền, trừ kho; trả về đơn đã tạo. */
   async place(info: CheckoutInfo, voucherCode: string): Promise<Order> {
@@ -138,7 +130,6 @@ export class OrderService {
   /** Admin xác nhận tay đã nhận tiền chuyển khoản */
   async confirmPayment(o: Pick<Order, 'id'>): Promise<void> {
     await firstValueFrom(this.http.post(`/api/admin/orders/${o.id}/confirm-payment`, {}));
-    await this.reload();
   }
   async cancel(o: Order, reason = ''): Promise<void> {
     this.replace(await firstValueFrom(this.http.post<Order>(`/api/users/me/orders/${o.id}/cancel`, reason ? { reason } : {})));
@@ -150,10 +141,7 @@ export class OrderService {
     return r.skipped;
   }
 
-  private replace(o: Order): void {
-    const swap = (list: Order[]) => list.map(x => x.id === o.id ? o : x);
-    this.mineRaw.update(swap); this.adminRaw.update(swap);
-  }
+  private replace(o: Order): void { this.mineRaw.update(list => list.map(x => x.id === o.id ? o : x)); }
   private view(o: Order): OrderView {
     return {
       ...o,

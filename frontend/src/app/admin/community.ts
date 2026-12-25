@@ -28,7 +28,7 @@ const PAGE = 50;
       <button class="btn btn-stone btn-sm" type="button" (click)="load()">Tìm</button>
     </div>
     <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
-      <thead><tr><th>Bài viết</th><th>Tác giả</th><th class="r">Tương tác</th><th>Ngày</th><th>Trạng thái</th><th></th></tr></thead>
+      <thead><tr><th>Bài viết</th><th>Tác giả</th><th class="r">Tương tác</th><th>Ngày</th><th>Trạng thái</th><th><span class="sr">Thao tác</span></th></tr></thead>
       <tbody>
         @for (p of posts(); track p.id) {
           <tr [class.dim]="p.hidden">

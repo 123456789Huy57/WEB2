@@ -23,7 +23,7 @@ import { ImgFallbackDirective } from '../shared/img-fallback.directive';
       <label class="check"><input type="checkbox" [checked]="onlyLow()" (change)="onlyLow.set($any($event.target).checked)"> Chỉ hiện hàng sắp hết</label>
     </div>
     <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
-      <thead><tr><th></th><th>Sản phẩm</th><th>Quầy</th><th class="r">Còn</th><th>Nhập thêm</th><th>Đặt lại số tồn</th></tr></thead>
+      <thead><tr><th><span class="sr">Ảnh</span></th><th>Sản phẩm</th><th>Quầy</th><th class="r">Còn</th><th>Nhập thêm</th><th>Đặt lại số tồn</th></tr></thead>
       <tbody>
         @for (p of list(); track p.id) {
           <tr>

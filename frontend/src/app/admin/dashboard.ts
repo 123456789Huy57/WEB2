@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { CANCEL_REASON, OrderService, ORDER_STATUS, STATUS_FLOW } from '../core/order.service';
+import { CANCEL_REASON, ORDER_STATUS, STATUS_FLOW } from '../core/order.service';
 import { ProductService } from '../core/product.service';
 import { CancelReason, OrderStatus, Product } from '../core/models';
 import { VndPipe } from '../shared/vnd.pipe';
@@ -14,6 +14,7 @@ interface DashboardData {
   last7Days: { date: string; revenue: number; orders: number }[];
   topProducts: { productId: string; name: string; unit: string; qty: number; revenue: number }[];
   customers: number; activeProducts: number; lowStock: { id: string; name: string; unit: string; stock: number }[];
+  recentOrders: { id: string; orderCode: string; customer: { name: string }; createdAt: string; total: number; status: OrderStatus }[];
   cancelReasons?: { reason: CancelReason | null; n: number }[];
 }
 
@@ -65,7 +66,7 @@ interface RulesData {
         <div class="tbl-wrap" tabindex="0"><table class="tbl">
           <thead><tr><th>Mã đơn</th><th>Khách</th><th>Thời gian</th><th class="r">Tổng</th><th>Trạng thái</th></tr></thead>
           <tbody>
-            @for (o of orders.all().slice(0, 6); track o.orderCode) {
+            @for (o of d()?.recentOrders ?? []; track o.orderCode) {
               <tr><td class="num"><a class="link-btn" routerLink="/admin/don-hang" [queryParams]="{ q: o.orderCode }">{{ o.orderCode }}</a></td><td>{{ o.customer.name }}</td><td class="num">{{ o.createdAt | date: 'dd/MM HH:mm' }}</td><td class="r num">{{ o.total | vnd }}</td><td><span class="pill" [class.on]="o.status === 'delivered'" [class.warn]="o.status === 'pending'">{{ st[o.status] }}</span></td></tr>
             }
           </tbody>
@@ -125,7 +126,6 @@ interface RulesData {
   `
 })
 export class Dashboard {
-  protected orders = inject(OrderService);
   protected ps = inject(ProductService);
   private http = inject(HttpClient);
   protected st = ORDER_STATUS;

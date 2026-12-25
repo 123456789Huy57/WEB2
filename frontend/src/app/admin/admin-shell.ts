@@ -1,7 +1,7 @@
-import { Component, ViewEncapsulation, computed, inject, signal } from '@angular/core';
+import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService, apiMessage } from '../core/auth.service';
-import { OrderService } from '../core/order.service';
+import { AdminOrdersService } from './admin-orders.service';
 import { DataService } from '../core/data.service';
 import { ToastService } from '../core/toast.service';
 import { ConfirmService } from '../core/confirm.service';
@@ -20,7 +20,7 @@ import { ConfirmService } from '../core/confirm.service';
           @for (n of nav; track n.path) {
             <a [routerLink]="n.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: n.path === '/admin' }">
               <span>{{ n.label }}</span>
-              @if (n.path === '/admin/don-hang' && pending()) { <span class="adm-count num">{{ pending() }}</span> }
+              @if (n.path === '/admin/don-hang' && pending()) { <span class="adm-count num">{{ pending() }}<span class="sr"> đơn cần xử lý</span></span> }
             </a>
           }
         </nav>
@@ -42,13 +42,15 @@ import { ConfirmService } from '../core/confirm.service';
 })
 export class AdminShell {
   protected auth = inject(AuthService);
-  private orders = inject(OrderService);
+  private orders = inject(AdminOrdersService);
   private data = inject(DataService);
   private router = inject(Router);
   private cf = inject(ConfirmService);
   private toast = inject(ToastService);
   protected navOpen = signal(false);
-  protected pending = computed(() => this.orders.all().filter(o => o.status === 'pending').length);
+  /** Số đơn cần xử lý, đếm ở server trên toàn bộ đơn */
+  protected pending = this.orders.todo;
+  constructor() { void this.orders.refreshTodo(); }
   protected nav = [
     { path: '/admin', label: 'Tổng quan' }, { path: '/admin/don-hang', label: 'Đơn hàng' }, { path: '/admin/san-pham', label: 'Sản phẩm' }, { path: '/admin/danh-muc', label: 'Danh mục' },
     { path: '/admin/ton-kho', label: 'Tồn kho' }, { path: '/admin/voucher', label: 'Voucher' }, { path: '/admin/khach-hang', label: 'Khách hàng' }, { path: '/admin/danh-gia', label: 'Đánh giá' }, { path: '/admin/cong-dong', label: 'Cộng đồng' }, { path: '/admin/ra-anh', label: 'Rà ảnh' }

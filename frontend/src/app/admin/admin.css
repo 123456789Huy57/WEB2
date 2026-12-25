@@ -36,7 +36,7 @@
 .st-list .track i { display: block; height: 100%; background: var(--forest); }
 .st-sub { margin: 24px 0 10px; font-size: 16px; font-weight: 600; }
 .st-why li { grid-template-columns: minmax(0, 1fr) 32px; }
-.tbl-wrap { overflow-x: auto; }
+.tbl-wrap { position: relative; overflow-x: auto; } /* relative: chữ .sr trong tiêu đề bảng không làm trang cuộn ngang */
 .tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
 .tbl th { text-align: left; font-weight: 500; color: var(--muted); font-size: var(--t-small); padding: 10px 12px; border-bottom: 1px solid var(--stone-2); white-space: nowrap; }
 .tbl td { padding: 12px; border-bottom: 1px solid var(--stone); vertical-align: middle; }
@@ -86,13 +86,22 @@
 .rules-foot { display: grid; gap: 4px; margin: 14px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .rules-foot b { color: var(--ink); font-weight: 600; }
 .stat dd.num { white-space: nowrap; }
+/* Đơn hàng: thanh lọc */
+.ord-tools select { height: 42px; }
+.ord-date { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); }
+.toolbar .ord-date .adm-input { flex: none; width: 150px; }
+.ord-tabs { margin-bottom: 16px; }
+.ord-note { margin: -4px 0 12px; }
+.card[aria-busy='true'] .tbl-orders { opacity: .6; transition: opacity .16s; }
 /* Bảng đơn hàng: nút chuyển trạng thái luôn thấy khi bảng phải cuộn ngang */
 .tbl-orders .act { white-space: nowrap; }
+.tbl-orders .act > * + * { margin-left: 12px; }
+.tbl-orders .pill.warn { margin-left: 6px; }
+.tbl-orders td:nth-child(6) .pill { margin-left: 0; }
 @media (min-width: 861px) {
   .tbl-orders .row .act { position: sticky; right: 0; background: var(--paper); }
   .tbl-orders th, .tbl-orders .row td { padding-inline: 8px; }
   .tbl-orders .row td:nth-child(2) { white-space: normal; min-width: 88px; }
-  .tbl-orders .row select { width: 138px; }
 }
 /* Điện thoại: mỗi đơn là một khối, không phải cuộn ngang */
 @media (max-width: 860px) {
@@ -106,7 +115,13 @@
   .tbl-orders .row td:nth-child(3) { grid-area: 3 / 1; }
   .tbl-orders .row td:nth-child(5) { grid-area: 2 / 2 / span 2; text-align: right; }
   .tbl-orders .row td:nth-child(6), .tbl-orders .row .act { grid-column: 1 / -1; }
-  .tbl-orders .row select { width: 100%; height: 44px; }
-  .tbl-orders .row .act { display: flex; align-items: center; justify-content: space-between; }
+  .tbl-orders .row .act { display: flex; align-items: center; gap: 20px; }
+  .tbl-orders .act > * + * { margin-left: 0; }
+  .tbl-orders .row .act .btn { margin-right: auto; min-height: 44px; }
+  .ord-tools select { flex: 1 1 100%; height: 44px; }
+  .ord-date { flex: 1 1 calc(50% - 4px); flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+  .toolbar .ord-date .adm-input { width: 100%; height: 44px; }
+  .ord-tabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -20px; padding-inline: 20px; }
+  .ord-tabs .tab { flex: none; }
   .tbl-orders td[colspan] { display: block; }
 }
