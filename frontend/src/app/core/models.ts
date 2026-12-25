@@ -79,3 +79,5 @@ export interface ServerCart {
   subtotal: number; shippingFee: number; productDiscount: number; shippingDiscount: number; discount: number; total: number;
   voucherCode: string | null; issues?: CartIssue[];
 }
+/** Lý do chỉnh kho bằng tay */
+export type AdjustReason = 'nhap_hang' | 'kiem_ke' | 'hong' | 'mat' | 'khac';

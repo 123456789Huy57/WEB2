@@ -40,6 +40,7 @@ jobs:
       - run: npm ci
       - run: npm run test:integration
       - run: npm run test:b
+      - run: npm run test:c
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10

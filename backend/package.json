@@ -23,11 +23,13 @@
     "seed:vouchers": "node scripts/seed-vouchers.js",
     "test:integration": "node --test tests/part-a.integration.cjs",
     "test:b": "node --test tests/part-b.integration.cjs",
-    "test:c": "node --test tests/money.integration.cjs tests/orders.integration.cjs tests/demo.integration.cjs",
+    "test:c": "node --test tests/money.integration.cjs tests/orders.integration.cjs tests/demo.integration.cjs tests/inventory.integration.cjs",
     "mail:inbox": "node scripts/mail-inbox.js",
     "db:sync": "node scripts/sync-content.js",
     "migrate:payments": "node scripts/migrate-partial-payments.js",
     "backfill:orders": "node scripts/backfill-order-search.js",
+    "inventory:open": "node scripts/inventory-opening.js",
+    "check:stock": "node scripts/check-stock.js",
     "check:hidden": "node scripts/check-hidden.js"
   },
   "dependencies": {

@@ -4,16 +4,16 @@ const { randomUUID, createHash } = require('node:crypto');
 const { getDatabase, getMongoClient } = require('../../config/database');
 const { HttpError } = require('../../lib/http-error');
 const v = require('../../lib/validation');
-const { quantityStep } = require('../../config/commerce');
+const { quantityStep, ADJUST_REASONS } = require('../../config/commerce');
 const { isOnStep } = require('../orders/pricing');
 
 const products = () => getDatabase().collection('products');
 const movements = () => getDatabase().collection('inventoryMovements');
 const LOW_STOCK = 10;
 
-async function record({ operationId, productId, type, quantityDelta, stockAfter, orderId = null, reason = '', requestHash, actorId, session, now }) {
+async function record({ operationId, productId, type, quantityDelta, stockAfter, orderId = null, reason = '', reasonCode, requestHash, actorId, session, now }) {
   const id = `im-${randomUUID()}`;
-  await movements().insertOne({ _id: id, id, operationId, productId, type, quantityDelta, stockAfter, orderId, reason, ...(requestHash ? { requestHash } : {}), actorId, createdAt: now }, { session });
+  await movements().insertOne({ _id: id, id, operationId, productId, type, quantityDelta, stockAfter, orderId, reason, ...(reasonCode ? { reasonCode } : {}), ...(requestHash ? { requestHash } : {}), actorId, createdAt: now }, { session });
   return id;
 }
 
@@ -63,13 +63,16 @@ async function list(query) {
 
 // Admin điều chỉnh tăng/giảm (không đặt số tuyệt đối). Idempotency-Key chống bấm hai lần.
 async function adjust({ productId, body, key, actorId }) {
-  v.object(body, ['quantityDelta', 'reason']);
+  v.object(body, ['quantityDelta', 'reason', 'reasonCode']);
   const delta = v.number(body.quantityDelta, 'quantityDelta', -100000, 100000);
   const reason = v.text(body.reason ?? '', 'Lý do', 0, 200);
   if (delta === 0) v.bad('quantityDelta phải khác 0.');
+  const { reasonCode } = body;
+  if (reasonCode !== undefined && !Object.hasOwn(ADJUST_REASONS, reasonCode)) v.bad('Lý do điều chỉnh không hợp lệ.');
+  if (reasonCode && ADJUST_REASONS[reasonCode] * delta < 0) v.bad(delta > 0 ? 'Hàng hỏng hoặc mất phải là số giảm.' : 'Nhập hàng phải là số tăng.');
   const operationId = `adjust:${key}`;
   // Cùng khóa chỉ được dùng lại cho đúng nội dung cũ (bấm hai lần/gửi lại sau lỗi mạng). Khác nội dung: báo 409.
-  const requestHash = createHash('sha256').update(JSON.stringify([actorId, productId, delta, reason])).digest('hex');
+  const requestHash = createHash('sha256').update(JSON.stringify([actorId, productId, delta, reason, ...(reasonCode ? [reasonCode] : [])])).digest('hex');
   const previous = await movements().findOne({ operationId });
   if (previous) {
     const same = previous.requestHash ? previous.requestHash === requestHash
@@ -91,7 +94,7 @@ async function adjust({ productId, body, key, actorId }) {
         { session, returnDocument: 'after', projection: { stock: 1 } },
       );
       if (!after) throw new HttpError(409, 'STOCK_NEGATIVE', `Tồn kho hiện có ${product.stock}, không thể giảm ${-delta}.`);
-      const movementId = await record({ operationId, productId, type: 'adjustment', quantityDelta: delta, stockAfter: after.stock, reason, requestHash, actorId, session, now });
+      const movementId = await record({ operationId, productId, type: 'adjustment', quantityDelta: delta, stockAfter: after.stock, reason, reasonCode, requestHash, actorId, session, now });
       result = { productId, stock: after.stock, movementId };
     });
     return result;

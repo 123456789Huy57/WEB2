@@ -2,7 +2,7 @@
 // Code đã validate trước khi ghi; đây là lớp bảo vệ cuối: dù code có lỗi, database vẫn từ chối dữ liệu sai.
 // validationLevel "moderate": chỉ kiểm tra khi thêm mới hoặc sửa bản ghi đang hợp lệ, không chặn dữ liệu cũ.
 
-const { CANCEL_REASONS, EXPIRED_REASON } = require('./commerce');
+const { ADJUST_REASONS, CANCEL_REASONS, EXPIRED_REASON } = require('./commerce');
 
 const str = { bsonType: 'string' };
 const strOrNull = { bsonType: ['string', 'null'] };
@@ -137,7 +137,7 @@ const collections = {
       required: ['id', 'operationId', 'productId', 'type', 'quantityDelta', 'stockAfter', 'actorId', 'createdAt'],
       properties: {
         id: str, operationId: str, productId: str, type: { enum: ['order', 'cancel', 'adjustment'] },
-        quantityDelta: num, stockAfter: money, orderId: strOrNull, reason: str, requestHash: str, actorId: str, createdAt: str,
+        quantityDelta: num, stockAfter: money, orderId: strOrNull, reason: str, reasonCode: { enum: [...Object.keys(ADJUST_REASONS), 'mo_so'] }, requestHash: str, actorId: str, createdAt: str,
       },
     },
     expr: { $ne: ['$quantityDelta', 0] },

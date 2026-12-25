@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, forkJoin, of } from 'rxjs';
-import { Category, Ingredient, IngredientProductMap, Product, Recipe, Store, User, Voucher } from './models';
+import { AdjustReason, Category, Ingredient, IngredientProductMap, Product, Recipe, Store, User, Voucher } from './models';
 import { store } from './storage';
 import { cdnImage } from './cdn-image';
 
@@ -125,8 +125,8 @@ export class DataService {
     this.users.update(items => items.map(item => item.id === id ? user : item));
   }
   /** Điều chỉnh tồn kho qua API kho (tăng/giảm, không đặt số tuyệt đối). Idempotency-Key chống bấm hai lần. */
-  async adjustStock(id: string, delta: number, reason = ''): Promise<number> {
-    const r = await firstValueFrom(this.http.post<{ productId: string; stock: number }>(`/api/admin/inventory/${id}/adjustments`, { quantityDelta: delta, reason }, { headers: { 'Idempotency-Key': crypto.randomUUID() } }));
+  async adjustStock(id: string, delta: number, reason = '', reasonCode?: AdjustReason): Promise<number> {
+    const r = await firstValueFrom(this.http.post<{ productId: string; stock: number }>(`/api/admin/inventory/${id}/adjustments`, { quantityDelta: delta, reason, ...(reasonCode ? { reasonCode } : {}) }, { headers: { 'Idempotency-Key': crypto.randomUUID() } }));
     this.products.update(items => items.map(p => p.id === id ? { ...p, stock: r.stock } : p));
     return r.stock;
   }
