@@ -22,7 +22,7 @@
     "seed:vouchers": "node scripts/seed-vouchers.js",
     "test:integration": "node --test tests/part-a.integration.cjs",
     "test:b": "node --test tests/part-b.integration.cjs",
-    "test:c": "node --test tests/money.integration.cjs",
+    "test:c": "node --test tests/money.integration.cjs tests/orders.integration.cjs",
     "mail:inbox": "node scripts/mail-inbox.js",
     "db:sync": "node scripts/sync-content.js",
     "migrate:payments": "node scripts/migrate-partial-payments.js",

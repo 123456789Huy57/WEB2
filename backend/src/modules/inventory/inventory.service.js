@@ -32,14 +32,20 @@ async function takeForOrder({ productId, quantity, unit, orderId, actorId, sessi
 }
 
 // Hoàn kho khi hủy đơn. operationId cố định nên gọi hai lần cũng chỉ hoàn một lần (lỗi trùng khóa).
+// `quantity` của từng món là số trả lại kho: giao không được thì có thể ít hơn số đã bán, bằng 0 thì không ghi sổ.
+// Trả về các món không cộng lại được để admin biết mà chỉnh tay.
 async function restoreForOrder({ items, orderId, actorId, session, now }) {
+  const skipped = [];
   for (const item of items) {
+    if (!item.quantity) continue;
     // Chỉ hoàn kho khi đơn vị hiện tại khớp đơn vị lúc mua (đổi đơn vị đã bị chặn khi còn đơn mở; đây là lớp bảo vệ thêm).
     const unit = item.unitSnapshot ? { unit: { $regex: `^${item.unitSnapshot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } } : {};
     const after = await products().findOneAndUpdate({ id: item.productId, ...unit }, { $inc: { stock: item.quantity }, $set: { updatedAt: now } }, { session, returnDocument: 'after', projection: { stock: 1 } });
-    if (!after) continue; // sản phẩm đã bị xóa hoặc đã đổi đơn vị: không hoàn sai đơn vị, đơn vẫn hủy được
+    // Sản phẩm đã bị xóa hoặc đã đổi đơn vị: không hoàn sai đơn vị, đơn vẫn hủy được.
+    if (!after) { skipped.push({ productId: item.productId, name: item.productNameSnapshot, quantity: item.quantity }); continue; }
     await record({ operationId: `${orderId}:${item.productId}:cancel`, productId: item.productId, type: 'cancel', quantityDelta: item.quantity, stockAfter: after.stock, orderId, actorId, session, now });
   }
+  return skipped;
 }
 
 async function list(query) {

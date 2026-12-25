@@ -2,6 +2,8 @@
 // Code đã validate trước khi ghi; đây là lớp bảo vệ cuối: dù code có lỗi, database vẫn từ chối dữ liệu sai.
 // validationLevel "moderate": chỉ kiểm tra khi thêm mới hoặc sửa bản ghi đang hợp lệ, không chặn dữ liệu cũ.
 
+const { CANCEL_REASONS, EXPIRED_REASON } = require('./commerce');
+
 const str = { bsonType: 'string' };
 const strOrNull = { bsonType: ['string', 'null'] };
 const bool = { bsonType: 'bool' };
@@ -77,6 +79,10 @@ const collections = {
         history: {
           bsonType: 'array',
           items: { bsonType: 'object', required: ['to', 'at'], properties: { from: { enum: [...ORDER_STATUSES, null] }, to: { enum: ORDER_STATUSES }, actorId: str, at: str } },
+        },
+        cancellation: {
+          bsonType: 'object', required: ['reason', 'by', 'at'],
+          properties: { reason: { enum: [...CANCEL_REASONS, EXPIRED_REASON] }, note: str, by: { enum: ['customer', 'admin', 'system'] }, at: str, restock: { bsonType: 'array', items: { bsonType: 'object', required: ['productId', 'quantity'], properties: { productId: str, quantity: money } } } },
         },
         idempotencyKey: str, requestHash: str, stockRestored: bool, createdAt: str, updatedAt: str,
       },

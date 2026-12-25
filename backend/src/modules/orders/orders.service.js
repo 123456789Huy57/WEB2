@@ -4,9 +4,9 @@ const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { getDatabase, getMongoClient } = require('../../config/database');
 const { HttpError } = require('../../lib/http-error');
 const v = require('../../lib/validation');
-const { TRANSITIONS, CUSTOMER_CANCEL_STATUSES, PAYMENT_METHODS, ONLINE_METHODS, PAYMENT_TIMEOUT_MINUTES, BANK_TIMEOUT_MINUTES, ORDER_FLOW } = require('../../config/commerce');
+const { TRANSITIONS, CANCEL_REASONS, EXPIRED_REASON, CUSTOMER_CANCEL_STATUSES, PAYMENT_METHODS, ONLINE_METHODS, PAYMENT_TIMEOUT_MINUTES, BANK_TIMEOUT_MINUTES, ORDER_FLOW, quantityStep } = require('../../config/commerce');
 const { checkoutProducts } = require('../catalog/catalog.service');
-const { priceCart, totals } = require('./pricing');
+const { priceCart, totals, isOnStep } = require('./pricing');
 const cart = require('../cart/cart.service');
 const vouchers = require('../vouchers/vouchers.service');
 const inventory = require('../inventory/inventory.service');
@@ -21,6 +21,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const INTERNAL = ['_id', 'idempotencyKey', 'requestHash', 'stockRestored', 'settleSeq', 'paymentExtendedAt'];
 const HIDE = Object.fromEntries(INTERNAL.map(k => [k, 0]));
 const publicOrder = order => Object.fromEntries(Object.entries(order).filter(([k]) => !INTERNAL.includes(k)));
+/** Bản cho khách: không có ghi chú nội bộ, số hàng trả kho và mã người xử lý. */
+function customerOrder(order) {
+  const o = publicOrder(order);
+  if (o.history) o.history = o.history.map(({ actorId, ...h }) => h);
+  if (o.cancellation) o.cancellation = { reason: o.cancellation.reason, by: o.cancellation.by, at: o.cancellation.at };
+  return o;
+}
 const SYSTEM_ACTOR = 'system';
 const COD_STALE_HOURS = 48;
 
@@ -58,7 +65,7 @@ async function replay(userId, key, hash) {
   const existing = await orders().findOne({ userId, idempotencyKey: key });
   if (!existing) return null;
   if (existing.requestHash !== hash) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT', 'Khóa đặt đơn này đã dùng cho một yêu cầu khác.');
-  return publicOrder(existing);
+  return customerOrder(existing);
 }
 
 // Sau khi đơn đã lưu: bỏ khỏi giỏ đúng phần vừa mua. Nếu khách vừa thêm món khác trong lúc đặt, món đó được giữ lại.
@@ -124,19 +131,51 @@ async function createOrder(req) {
   }
   if (replayed) {
     if (replayed.requestHash !== hash) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT', 'Khóa đặt đơn này đã dùng cho một yêu cầu khác.');
-    return { status: 200, order: publicOrder(replayed) };
+    return { status: 200, order: customerOrder(replayed) };
   }
   try { await removePurchased(req, items, revision); } catch { /* đơn đã lưu; gửi lại cùng khóa vẫn trả đơn cũ */ }
-  return { status: 201, order: publicOrder(order) };
+  return { status: 201, order: customerOrder(order) };
+}
+
+/** Kiểm tra lý do hủy khách hoặc admin gửi lên. Giao diện bản cũ không gửi gì thì trả về null. */
+function parseCancellation(raw, { withStock = false } = {}) {
+  if (raw === undefined || raw === null) return null;
+  v.object(raw, withStock ? ['reason', 'note', 'restock'] : ['reason']);
+  if (raw.reason === undefined && raw.restock === undefined) return null;
+  if (!CANCEL_REASONS.includes(raw.reason)) v.bad('Lý do hủy không hợp lệ.');
+  const out = { reason: raw.reason, note: raw.note === undefined ? '' : v.text(raw.note, 'Ghi chú', 0, 300) };
+  if (raw.restock !== undefined) {
+    if (!Array.isArray(raw.restock) || raw.restock.length > 100) v.bad('Danh sách hàng trả kho không hợp lệ.');
+    out.restock = raw.restock.map(r => { v.object(r, ['productId', 'quantity']); return { productId: v.id(r.productId), quantity: v.number(r.quantity, 'Số trả kho', 0, 100000) }; });
+  }
+  return out;
+}
+
+/** Đơn đang giao: phải khai số trả kho cho đúng và đủ mọi món trong đơn, không ngầm hiểu món thiếu là 0. */
+function restockedItems(order, restock) {
+  const bad = message => { throw new HttpError(400, 'RESTOCK_INVALID', message); };
+  if (!restock) bad('Giao không được thì cần nhập số hàng trả lại kho cho từng món.');
+  const byId = new Map(restock.map(r => [r.productId, r.quantity]));
+  if (byId.size !== restock.length) bad('Có món bị khai hai lần.');
+  if (restock.some(r => !order.items.some(i => i.productId === r.productId))) bad('Có món không nằm trong đơn.');
+  return order.items.map(item => {
+    const quantity = byId.get(item.productId);
+    if (quantity === undefined) bad(`Chưa nhập số trả kho của ${item.productNameSnapshot}.`);
+    if (quantity > item.quantity) bad(`${item.productNameSnapshot}: chỉ bán ${item.quantity}, không thể trả kho ${quantity}.`);
+    const step = quantityStep({ unit: item.unitSnapshot });
+    if (!isOnStep(quantity, step)) bad(`${item.productNameSnapshot}: số lượng phải theo bước ${step}.`);
+    return { ...item, quantity };
+  });
 }
 
 // Chuyển trạng thái dùng chung cho khách hủy và admin xử lý đơn.
-async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expireUnpaid: onlyUnpaid = false, dueBefore }) {
+async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expireUnpaid: onlyUnpaid = false, dueBefore, cancellation = null }) {
   if (!STATUSES.includes(to)) v.bad('Trạng thái không hợp lệ.');
   const session = getMongoClient().startSession();
-  let result;
+  let result, notRestocked;
   try {
     await session.withTransaction(async () => {
+      notRestocked = [];
       const now = new Date().toISOString();
       const order = await orders().findOne({ id: orderId, ...(ownerId ? { userId: ownerId } : {}) }, { session });
       if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
@@ -152,7 +191,15 @@ async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expir
       if (ONLINE_METHODS.includes(order.paymentMethod) && order.paymentStatus !== 'paid' && to !== 'cancelled') {
         throw new HttpError(409, 'ORDER_NOT_PAID', 'Đơn trả trước chưa được thanh toán, chưa thể xác nhận hoặc giao.');
       }
+      let returned = order.items;
+      if (to === 'cancelled' && order.status === 'shipping') {
+        if (!cancellation) throw new HttpError(400, 'CANCEL_REASON_REQUIRED', 'Đơn đang giao: cần ghi lý do giao không được và số hàng trả lại kho.');
+        returned = restockedItems(order, cancellation.restock);
+      } else if (cancellation?.restock) v.bad('Chỉ nhập số hàng trả kho khi đơn đang giao. Hủy trước khi giao thì trả đủ về kho.');
       const set = { status: to, updatedAt: now };
+      if (to === 'cancelled' && cancellation) {
+        set.cancellation = { reason: cancellation.reason, ...(cancellation.note ? { note: cancellation.note } : {}), by: ownerId ? 'customer' : actor === SYSTEM_ACTOR ? 'system' : 'admin', at: now, ...(cancellation.restock ? { restock: cancellation.restock } : {}) };
+      }
       // Chỉ COD mới thu tiền lúc giao. VNPay đã có paidAt từ lúc cổng thanh toán xác nhận.
       if (to === 'delivered' && order.paymentMethod === 'cod') Object.assign(set, { paymentStatus: 'paid', paidAt: now });
       if (to === 'cancelled') set.stockRestored = true;
@@ -163,7 +210,7 @@ async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expir
       );
       if (!updated) throw new HttpError(409, 'ORDER_CHANGED', 'Đơn vừa được cập nhật. Tải lại rồi thử lại.');
       if (to === 'cancelled') {
-        await inventory.restoreForOrder({ items: order.items, orderId, actorId: actor, session, now });
+        notRestocked = await inventory.restoreForOrder({ items: returned, orderId, actorId: actor, session, now });
         await vouchers.release({ orderId, session, now });
         // Mọi khoản đã nhận cho đơn (đủ hay mới một phần) chuyển sang cần hoàn tiền để admin xử lý.
         updated = await settleOrder(orderId, session, { now }).then(r => r.order);
@@ -176,7 +223,8 @@ async function changeStatus({ orderId, to, expectedStatus, actor, ownerId, expir
   } finally {
     await session.endSession();
   }
-  return publicOrder(result);
+  if (ownerId) return customerOrder(result);
+  return { ...publicOrder(result), ...(notRestocked.length ? { notRestocked } : {}) };
 }
 
 async function inTransaction(fn) {
@@ -194,7 +242,7 @@ async function expireUnpaid(now = new Date()) {
   // Một đơn gặp lỗi lạ thì ghi log rồi xử lý tiếp đơn sau, không để một đơn chặn cả lượt quét.
   const expire = async (id, options) => {
     try {
-      await changeStatus({ orderId: id, to: 'cancelled', expectedStatus: 'pending', actor: SYSTEM_ACTOR, expireUnpaid: true, ...options });
+      await changeStatus({ orderId: id, to: 'cancelled', expectedStatus: 'pending', actor: SYSTEM_ACTOR, expireUnpaid: true, cancellation: { reason: EXPIRED_REASON }, ...options });
       expired += 1;
     } catch (error) {
       if (error instanceof HttpError) return; // đơn vừa được trả tiền, gia hạn hoặc đổi trạng thái: bỏ qua
@@ -238,13 +286,13 @@ async function list(query, base = {}) {
     orders().find(filter, { projection: HIDE }).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),
     orders().countDocuments(filter),
   ]);
-  return { items, page, pageSize, total };
+  return { items: base.userId ? items.map(customerOrder) : items, page, pageSize, total };
 }
 
 async function find(id, ownerId) {
   const order = await orders().findOne({ id: v.id(id), ...(ownerId ? { userId: ownerId } : {}) });
   if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-  return publicOrder(order);
+  return ownerId ? customerOrder(order) : publicOrder(order);
 }
 
 // Mua lại: thêm các món của đơn cũ vào giỏ theo giá và tồn kho hiện tại; món nào không mua được thì báo lại.
@@ -261,4 +309,4 @@ async function reorder(req, id) {
   return { cart: await cart.view(req), skipped };
 }
 
-module.exports = { createOrder, changeStatus, expireUnpaid, list, find, reorder, orderCode, parseOrderBody, publicOrder, STATUSES };
+module.exports = { createOrder, changeStatus, expireUnpaid, list, find, reorder, orderCode, parseOrderBody, parseCancellation, publicOrder, customerOrder, STATUSES };

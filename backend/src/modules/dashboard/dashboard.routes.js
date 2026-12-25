@@ -14,7 +14,7 @@ router.get('/admin/dashboard', requireAuth, requireAdmin, async (req, res) => {
   const days = [...Array(7)].map((_, i) => vnDay(Date.now() - (6 - i) * 86400000));
   const since = new Date(Date.parse(`${days[0]}T00:00:00+07:00`)).toISOString();
   const live = { status: { $ne: 'cancelled' } };
-  const [money, byStatus, byDay, top, recent, customers, lowStock, activeProducts] = await Promise.all([
+  const [money, byStatus, byDay, top, recent, customers, lowStock, activeProducts, cancelReasons] = await Promise.all([
     orders.aggregate([{ $match: live }, { $group: { _id: null, revenue: { $sum: '$total' }, count: { $sum: 1 }, collected: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$total', 0] } } } }]).toArray(),
     orders.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]).toArray(),
     orders.aggregate([
@@ -30,6 +30,11 @@ router.get('/admin/dashboard', requireAuth, requireAdmin, async (req, res) => {
     db.collection('users').countDocuments({ role: 'customer' }),
     db.collection('products').find({ active: { $ne: false }, stock: { $lte: LOW_STOCK } }, { projection: { _id: 0, id: 1, name: 1, unit: 1, stock: 1 } }).sort({ stock: 1 }).limit(20).toArray(),
     db.collection('products').countDocuments({ active: { $ne: false } }),
+    // Lý do hủy trong 30 ngày. Đơn hủy trước khi có trường này thì reason = null.
+    orders.aggregate([
+      { $match: { status: 'cancelled', updatedAt: { $gte: new Date(Date.now() - 30 * 86400000).toISOString() } } },
+      { $group: { _id: { $ifNull: ['$cancellation.reason', null] }, n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } },
+    ]).toArray(),
   ]);
   const m = money[0] || { revenue: 0, count: 0, collected: 0 };
   const perDay = new Map(byDay.map(d => [d._id, d]));
@@ -38,7 +43,7 @@ router.get('/admin/dashboard', requireAuth, requireAdmin, async (req, res) => {
     statusCounts: Object.fromEntries(byStatus.map(s => [s._id, s.n])),
     last7Days: days.map(date => ({ date, revenue: perDay.get(date)?.revenue || 0, orders: perDay.get(date)?.orders || 0 })),
     topProducts: top.map(t => ({ productId: t._id, name: t.name, unit: t.unit, qty: t.qty, revenue: t.revenue })),
-    recentOrders: recent, customers, activeProducts, lowStock, lowStockThreshold: LOW_STOCK,
+    recentOrders: recent, cancelReasons: cancelReasons.map(r => ({ reason: r._id, n: r.n })), customers, activeProducts, lowStock, lowStockThreshold: LOW_STOCK,
   });
 });
 module.exports = router;
