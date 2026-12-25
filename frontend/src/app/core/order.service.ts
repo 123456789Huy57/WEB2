@@ -6,6 +6,7 @@ import { ProductService } from './product.service';
 import { AuthService } from './auth.service';
 import { CartService } from './cart.service';
 import { boughtBefore } from './cart-rules';
+import { vnd } from './storage';
 import { CheckoutInfo, Order, OrderStatus, Product, User } from './models';
 
 export const ORDER_STATUS: Record<OrderStatus, string> = {
@@ -16,8 +17,8 @@ export const STATUS_FLOW: OrderStatus[] = ['pending', 'confirmed', 'preparing', 
 export const PAYMENT_LABEL = { cod: 'Tiền mặt khi nhận', vnpay: 'VNPay', bank: 'Chuyển khoản QR' } as const;
 /** Trả trước: giữ hàng có hạn, chưa trả thì cửa hàng chưa xử lý đơn */
 export const isPrepaid = (m: string) => m === 'vnpay' || m === 'bank';
-/** Thông tin chuyển khoản cho một đơn (mã QR đã điền sẵn số tiền và nội dung) */
-export interface BankInstructions { qrUrl: string; bankCode: string; account: string; holder: string; amount: number; content: string; dueAt?: string; }
+/** Thông tin chuyển khoản cho một đơn (mã QR đã điền sẵn số tiền và nội dung). amount: số cần chuyển lúc này, đã trừ phần đã nhận */
+export interface BankInstructions { qrUrl: string; bankCode: string; account: string; holder: string; amount: number; content: string; dueAt?: string; total?: number; received?: number; }
 
 /** Đơn kèm các dòng dựng từ bản chụp lúc đặt (giá/tên không đổi theo catalog hiện tại) */
 export interface OrderView extends Order { lines: { p: Product; qty: number; price: number }[]; }
@@ -105,9 +106,11 @@ export class OrderService {
     return isPrepaid(o.paymentMethod) && o.paymentStatus === 'unpaid' && o.status === 'pending' && (!o.paymentDueAt || Date.parse(o.paymentDueAt) > Date.now());
   }
   /** Nhãn trạng thái thanh toán dùng chung cho khách và admin */
-  payStatusLabel(o: Pick<Order, 'paymentMethod' | 'paymentStatus' | 'status'>): string {
+  payStatusLabel(o: Pick<Order, 'paymentMethod' | 'paymentStatus' | 'status'> & Partial<Pick<Order, 'refundDue' | 'amountReceived' | 'total'>>): string {
+    if (o.refundDue) return o.status !== 'cancelled' && o.paymentStatus === 'paid' ? `Đã thanh toán, chờ hoàn ${vnd(o.refundDue)}` : `Chờ hoàn ${vnd(o.refundDue)}`;
     if (o.paymentStatus === 'refunded') return 'Đã hoàn tiền';
     if (o.paymentStatus === 'paid') return o.status === 'cancelled' ? 'Đã thanh toán, chờ hoàn tiền' : 'Đã thanh toán';
+    if (o.status === 'pending' && o.amountReceived && o.total) return `Đã nhận ${vnd(o.amountReceived)}, còn thiếu ${vnd(o.total - o.amountReceived)}`;
     return isPrepaid(o.paymentMethod) && o.status === 'pending' ? 'Chờ thanh toán' : 'Chưa thanh toán';
   }
   /** Tạo giao dịch rồi chuyển trình duyệt sang cổng thanh toán */

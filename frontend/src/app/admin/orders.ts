@@ -1,6 +1,4 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { apiMessage } from '../core/auth.service';
 import { DatePipe } from '@angular/common';
 import { OrderService, OrderView, ORDER_STATUS, PAYMENT_LABEL, STATUS_FLOW, isPrepaid } from '../core/order.service';
@@ -10,34 +8,14 @@ import { ConfirmService } from '../core/confirm.service';
 import { OrderStatus } from '../core/models';
 import { norm } from '../core/storage';
 import { VndPipe } from '../shared/vnd.pipe';
-
-interface RefundPayment { id: string; orderCode: string; txnRef: string; transactionNo?: string; amount: number; paidAt?: string; }
+import { OrderMoney } from './order-money';
 
 @Component({
   selector: 'fm-admin-orders',
-  imports: [DatePipe, VndPipe],
+  imports: [DatePipe, VndPipe, OrderMoney],
   template: `
     <div class="adm-head"><div><h1 class="h2">Đơn hàng</h1><p>Chuyển trạng thái theo từng bước. Đơn hủy tự trả hàng về kho; khách thấy trạng thái mới ngay trong Tài khoản.</p></div></div>
-    @if (refunds().length) {
-      <div class="card" style="margin-bottom:16px;padding:16px">
-        <h2 class="h4" style="margin:0 0 4px">Cần hoàn tiền <span class="num">({{ refunds().length }})</span></h2>
-        <p class="small muted" style="margin:0 0 12px">Khách đã trả tiền online cho đơn đã hủy. Hoàn tiền qua ngân hàng hoặc cổng VNPay rồi bấm xác nhận.</p>
-        <div class="tbl-wrap" tabindex="0"><table class="tbl">
-          <thead><tr><th>Mã đơn</th><th>Mã giao dịch</th><th class="r">Số tiền</th><th>Thời điểm trả</th><th></th></tr></thead>
-          <tbody>
-            @for (p of refunds(); track p.id) {
-              <tr>
-                <td class="num"><b>{{ p.orderCode }}</b></td>
-                <td class="num">{{ p.transactionNo || p.txnRef }}</td>
-                <td class="r num">{{ p.amount | vnd }}</td>
-                <td class="num">{{ p.paidAt | date: 'dd/MM/yyyy HH:mm' }}</td>
-                <td class="r"><button class="btn btn-forest btn-sm" type="button" [disabled]="refunding() === p.id" (click)="refund(p)">Đã hoàn tiền</button></td>
-              </tr>
-            }
-          </tbody>
-        </table></div>
-      </div>
-    }
+    <fm-order-money (changed)="orders.reload()" />
     <div class="toolbar">
       <input class="adm-input" type="search" placeholder="Tìm mã đơn, tên khách, số điện thoại" [value]="query()" (input)="query.set($any($event.target).value)" aria-label="Tìm đơn hàng">
     </div>
@@ -85,7 +63,7 @@ interface RefundPayment { id: string; orderCode: string; txnRef: string; transac
     </table></div></div>
   `
 })
-export class AdminOrders implements OnInit {
+export class AdminOrders {
   /** /admin/don-hang?q=FM-... (link từ Tổng quan) */
   readonly q = input<string>();
   protected orders = inject(OrderService);
@@ -103,29 +81,12 @@ export class AdminOrders implements OnInit {
     const k = norm(this.query() || this.q() || '');
     return this.orders.all().filter(o => (this.filter() === 'all' || o.status === this.filter()) && (!k || norm(`${o.orderCode} ${o.customer.name} ${o.customer.phone}`).includes(k)));
   });
-  private http = inject(HttpClient);
-  protected refunds = signal<RefundPayment[]>([]);
   protected refunding = signal('');
-  ngOnInit(): void { void this.loadRefunds(); }
-  private async loadRefunds(): Promise<void> {
-    try { this.refunds.set((await firstValueFrom(this.http.get<{ items: RefundPayment[] }>('/api/admin/payments/refunds'))).items); }
-    catch { /* bảng hoàn tiền không bắt buộc để xem đơn */ }
-  }
-  protected async refund(p: RefundPayment): Promise<void> {
-    if (!(await this.cf.ask('Xác nhận đã hoàn tiền?', `Chỉ xác nhận sau khi đã hoàn ${p.amount.toLocaleString('vi-VN')} đ cho đơn ${p.orderCode} trên cổng thanh toán.`, 'Đã hoàn tiền'))) return;
-    this.refunding.set(p.id);
-    try {
-      await firstValueFrom(this.http.post(`/api/admin/payments/${p.id}/refund`, {}));
-      this.toast.show(`Đơn ${p.orderCode}: đã ghi nhận hoàn tiền`);
-      await Promise.all([this.loadRefunds(), this.orders.reload()]);
-    } catch (error) { this.toast.show(apiMessage(error)); }
-    finally { this.refunding.set(''); }
-  }
   /** Đơn VNPay chưa trả tiền: không xác nhận/giao được, chỉ chờ khách trả hoặc hủy */
   protected waitingPayment(o: OrderView): boolean { return isPrepaid(o.paymentMethod) && o.paymentStatus === 'unpaid' && o.status === 'pending'; }
   /** Chuyển khoản: SePay tự xác nhận; nút này cho trường hợp SePay báo trễ hoặc khách ghi sai nội dung */
   protected async confirmPaid(o: OrderView): Promise<void> {
-    if (!(await this.cf.ask('Đã nhận tiền?', `Chỉ xác nhận sau khi thấy ${o.total.toLocaleString('vi-VN')} đ cho đơn ${o.orderCode} trong app ngân hàng.`, 'Đã nhận tiền'))) return;
+    if (!(await this.cf.ask('Đã nhận tiền?', `Chỉ xác nhận sau khi thấy ${(o.total - (o.amountReceived ?? 0)).toLocaleString('vi-VN')} đ${o.amountReceived ? ' còn thiếu' : ''} cho đơn ${o.orderCode} trong app ngân hàng.`, 'Đã nhận tiền'))) return;
     this.refunding.set(o.id);
     try { await this.orders.confirmPayment(o); this.toast.show(`Đơn ${o.orderCode}: đã thanh toán`); }
     catch (error) { this.toast.show(apiMessage(error)); }

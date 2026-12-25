@@ -68,7 +68,12 @@ async function complete(query) {
 // Admin: các giao dịch cần hoàn tiền (đơn đã hủy, khách chuyển thừa, chuyển hai lần). responseCode cho biết lý do.
 async function listRefunds(query = {}) {
   const status = query.status === 'refunded' ? 'refunded' : 'refund_required';
-  const items = await payments().find({ status }, { projection: { _id: 0 } }).sort({ updatedAt: -1 }).limit(200).toArray();
+  const items = await payments().aggregate([
+    { $match: { status } }, { $sort: { updatedAt: -1 } }, { $limit: 200 },
+    { $lookup: { from: 'orders', localField: 'orderId', foreignField: 'id', as: 'order', pipeline: [{ $project: { _id: 0, status: 1 } }] } },
+    { $set: { orderStatus: { $first: '$order.status' } } },
+    { $project: { _id: 0, order: 0 } },
+  ]).toArray();
   return { items, status };
 }
 

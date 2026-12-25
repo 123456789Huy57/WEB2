@@ -6,6 +6,7 @@ import { BankInstructions, OrderService } from '../../core/order.service';
 import { ToastService } from '../../core/toast.service';
 import { apiMessage } from '../../core/auth.service';
 import { Order } from '../../core/models';
+import { vnd } from '../../core/storage';
 import { VndPipe } from '../../shared/vnd.pipe';
 
 /** Trang chuyển khoản: /thanh-toan/chuyen-khoan?ma=FM-... Hiện mã QR, hỏi server vài giây một lần, tiền vào thì báo thành công. */
@@ -17,7 +18,7 @@ import { VndPipe } from '../../shared/vnd.pipe';
       @if (state() === 'paid') {
         <div class="bt-done">
           <h1 class="h2">Đã nhận tiền</h1>
-          <p class="lead">FreshMart đã nhận {{ info()?.amount | vnd }} cho đơn {{ ma() }}. Cửa hàng sẽ gọi xác nhận và giao trong khung giờ bạn chọn.</p>
+          <p class="lead">FreshMart đã nhận đủ {{ total() | vnd }} cho đơn {{ ma() }}.@if (refundDue()) { Bạn chuyển thừa {{ refundDue() | vnd }}, cửa hàng sẽ hoàn lại phần này. } Cửa hàng sẽ gọi xác nhận và giao trong khung giờ bạn chọn.</p>
           <div class="bt-cta"><a class="btn btn-forest" routerLink="/tai-khoan">Xem đơn hàng</a><a class="btn btn-stone" routerLink="/san-pham">Tiếp tục mua sắm</a></div>
         </div>
       } @else if (state() === 'closed') {
@@ -34,12 +35,15 @@ import { VndPipe } from '../../shared/vnd.pipe';
           </div>
           <div>
             <h1 class="h2">Quét mã để thanh toán</h1>
+            @if (i.received) {
+              <p class="bt-part" role="status">Đã nhận <b class="num">{{ i.received | vnd }}</b>, còn thiếu <b class="num">{{ i.amount | vnd }}</b>. Mã QR đã đổi theo số còn thiếu.</p>
+            }
             <p class="bt-warn">Web demo đồ án: vui lòng không chuyển tiền thật.</p>
             <dl class="bt-facts">
               <div><dt>Ngân hàng</dt><dd>{{ i.bankCode }}</dd></div>
               <div><dt>Số tài khoản</dt><dd class="num">{{ i.account }} <button class="link-btn" type="button" (click)="copy(i.account)">Chép</button></dd></div>
               <div><dt>Chủ tài khoản</dt><dd>{{ i.holder }}</dd></div>
-              <div><dt>Số tiền</dt><dd class="num">{{ i.amount | vnd }} <button class="link-btn" type="button" (click)="copy(i.amount + '')">Chép</button></dd></div>
+              <div><dt>{{ i.received ? 'Số tiền còn thiếu' : 'Số tiền' }}</dt><dd class="num">{{ i.amount | vnd }} <button class="link-btn" type="button" (click)="copy(i.amount + '')">Chép</button></dd></div>
               <div class="wide"><dt>Nội dung chuyển khoản (bắt buộc đúng)</dt><dd class="num">{{ i.content }} <button class="link-btn" type="button" (click)="copy(i.content)">Chép</button></dd></div>
             </dl>
             <p class="bt-wait" role="status"><span class="dot" aria-hidden="true"></span>Đang chờ tiền vào… trang tự cập nhật, không cần tải lại.</p>
@@ -59,6 +63,7 @@ import { VndPipe } from '../../shared/vnd.pipe';
     .bt-qr img { width: 100%; height: auto; aspect-ratio: 1; border: 1px solid var(--stone-2); border-radius: 12px; background: #fff; display: block; }
     .bt-qr p { margin-top: 12px; }
     .bt-warn { margin: 12px 0 0; padding: 10px 14px; border-radius: 8px; background: #fff4e0; color: #7a4b00; font-size: var(--t-small); }
+    .bt-part { margin: 12px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--stone); }
     .bt-facts { margin: 24px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; }
     .bt-facts .wide { grid-column: 1 / -1; }
     .bt-facts dt { color: var(--muted); font-size: var(--t-small); }
@@ -82,6 +87,8 @@ export class BankTransfer {
   protected info = signal<BankInstructions | null>(null);
   protected state = signal<'loading' | 'waiting' | 'paid' | 'closed' | 'error'>('loading');
   protected reason = signal('');
+  protected total = signal(0);
+  protected refundDue = signal(0);
   private now = signal(Date.now());
   protected left = computed(() => {
     const due = this.info()?.dueAt; if (!due) return '';
@@ -112,14 +119,21 @@ export class BankTransfer {
   private async poll(): Promise<void> {
     this.now.set(Date.now());
     if (document.hidden) return;
-    try { this.check(await firstValueFrom(this.http.get<Order>(`/api/users/me/orders/${this.orderId}`))); }
+    try {
+      const o = await firstValueFrom(this.http.get<Order>(`/api/users/me/orders/${this.orderId}`));
+      if (this.check(o)) return;
+      // Vừa nhận một phần tiền hoặc đơn được gia hạn: lấy lại mã QR theo số còn thiếu và hạn mới.
+      const i = this.info();
+      if (i && ((o.amountReceived ?? 0) !== (i.received ?? 0) || o.paymentDueAt !== i.dueAt)) this.info.set(await this.orders.bankInstructions(o));
+    }
     catch { /* mạng chập chờn: thử lại lượt sau */ }
   }
   /** true khi đơn đã ra khỏi trạng thái chờ chuyển khoản */
   private check(o: Order): boolean {
+    this.total.set(o.total); this.refundDue.set(o.refundDue ?? 0);
     if (o.paymentStatus === 'paid') { this.state.set('paid'); this.stop(); return true; }
     if (o.status !== 'pending' || o.paymentMethod !== 'bank') {
-      this.reason.set(o.status === 'cancelled' ? 'Đơn đã hủy (quá hạn giữ hàng hoặc bạn đã hủy). Nếu bạn đã chuyển tiền, cửa hàng sẽ hoàn lại.' : 'Đơn này không dùng chuyển khoản.');
+      this.reason.set(o.status === 'cancelled' ? `Đơn đã hủy (quá hạn giữ hàng hoặc bạn đã hủy). ${o.refundDue ? `Cửa hàng đã nhận ${vnd(o.refundDue)} và sẽ hoàn lại cho bạn.` : 'Nếu bạn đã chuyển tiền, cửa hàng sẽ hoàn lại.'}` : 'Đơn này không dùng chuyển khoản.');
       this.state.set('closed'); this.stop(); return true;
     }
     return false;

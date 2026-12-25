@@ -58,6 +58,8 @@ export interface Order {
   status: OrderStatus; items: OrderItem[];
   subtotal: number; shippingFee: number; productDiscount: number; shippingDiscount: number; discount: number; total: number;
   voucherCode: string | null; paymentMethod: PaymentMethod; paymentStatus: 'unpaid' | 'paid' | 'refunded'; paidAt?: string | null; paymentDueAt?: string;
+  /** Chuyển khoản: số đã nhận tính cho đơn, và số cửa hàng còn phải hoàn cho khách */
+  amountReceived?: number; refundDue?: number;
   customer: { name: string; phone: string; email?: string; address: string; note?: string; slot?: string };
   history: OrderHistory[];
 }

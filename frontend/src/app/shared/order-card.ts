@@ -48,7 +48,7 @@ import { ImgFallbackDirective } from './img-fallback.directive';
       </div>
     }
     <div class="o-bot">
-      <span class="small muted">{{ o().lines.length }} sản phẩm · {{ payLabel[o().paymentMethod] }}{{ prepaid(o().paymentMethod) ? ' · ' + orders.payStatusLabel(o()).toLowerCase() : '' }}@if (prepaid(o().paymentMethod) && o().paymentStatus === 'unpaid' && o().status === 'pending' && o().paymentDueAt) { · giữ hàng đến {{ o().paymentDueAt | date: 'HH:mm' }} }</span>
+      <span class="small muted">{{ o().lines.length }} sản phẩm · {{ payLabel[o().paymentMethod] }}{{ prepaid(o().paymentMethod) || o().refundDue ? ' · ' + orders.payStatusLabel(o()).toLowerCase() : '' }}@if (prepaid(o().paymentMethod) && o().paymentStatus === 'unpaid' && o().status === 'pending' && o().paymentDueAt) { · giữ hàng đến {{ o().paymentDueAt | date: 'HH:mm' }} }</span>
       <div class="o-act">
         <span class="price num">{{ o().total | vnd }}</span>
         <button class="btn btn-paper btn-sm" type="button" (click)="open.set(!open())" [attr.aria-expanded]="open()">{{ open() ? 'Thu gọn' : 'Chi tiết' }}</button>
