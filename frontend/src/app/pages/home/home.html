@@ -2,6 +2,7 @@
      Video (giới thiệu) → Vì sao chọn + dải chữ chạy (giới thiệu) → Bảng giá (mua) → Đi chợ theo quầy (mua) → Meal Planner (giới thiệu) → Giao hàng (giới thiệu) → footer -->
 <!-- Hero trượt 2 trang: trang 1 là video nền, video hết thì trượt sang trái để lộ trang 2 (hero vàng).
      Vuốt ngang hoặc bấm nút số để đổi trang; muốn xem tiếp nội dung thì cuộn xuống như bình thường. -->
+<h1 class="sr">FreshMart, siêu thị thực phẩm trực tuyến tại TP.HCM</h1>
 <div class="hs" role="region" aria-roledescription="carousel" aria-label="Giới thiệu FreshMart"
   (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)"
   (keydown.arrowright)="go(1)" (keydown.arrowleft)="go(0)"
@@ -26,7 +27,7 @@
     <img src="/img/cut/dua-hau-2.webp" alt="" width="640" height="640" fetchpriority="high" draggable="false">
   </div>
   <div class="hero-copy">
-    <h1 class="hero-h" id="hero-title"><span class="nowrap">Đi chợ liền tay,</span><br><span class="nowrap">giao ngay trước tối</span></h1>
+    <h2 class="hero-h" id="hero-title"><span class="nowrap">Đi chợ liền tay,</span><br><span class="nowrap">giao ngay trước tối</span></h2>
     <p class="lead" fmReveal="1">Rau củ, trái cây, thịt cá chọn lọc mỗi sáng cho bữa cơm nhà ở TP.HCM. Đặt trước 16:00, có hàng trong <span class="nowrap">1–2 giờ</span>.</p>
     <div class="hero-cta" fmReveal="2">
       <a class="btn btn-ink" routerLink="/san-pham">Đi chợ ngay</a>
@@ -43,7 +44,7 @@
 </div>
 <div class="hs-ctrl">
   @for (n of [0, 1]; track n) {
-    <button class="hs-dot num" type="button" [attr.aria-current]="slide() === n" [attr.aria-label]="'Xem trang ' + (n + 1)" (click)="go(n)">0{{ n + 1 }}</button>
+    <button class="hs-dot num" type="button" [attr.aria-current]="slide() === n" [attr.aria-label]="'Trang 0' + (n + 1)" (click)="go(n)">0{{ n + 1 }}</button>
   }
   @if (slide() === 0) {
     <button class="hs-play" type="button" (click)="togglePlay()" [attr.aria-label]="paused() ? 'Phát video' : 'Tạm dừng video'">
@@ -153,7 +154,7 @@
       <li>
         <h3 class="bt"><a [routerLink]="['/san-pham', row.p.slug || row.p.id]">{{ row.name }}</a></h3>
         <p class="bnote small">{{ row.note }}</p>
-        <a class="pic" [routerLink]="['/san-pham', row.p.slug || row.p.id]" tabindex="-1" [attr.aria-label]="row.name">
+        <a class="pic" [routerLink]="['/san-pham', row.p.slug || row.p.id]" tabindex="-1" aria-hidden="true">
           <img [src]="'/img/cut/bang-gia/' + row.cut + '.webp'" [fmImg]="row.name" alt="" loading="lazy" width="560" height="340">
           @if (ps.off(row.p)) { <span class="badge num">−{{ ps.off(row.p) }}%</span> }
         </a>
