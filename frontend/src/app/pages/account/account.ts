@@ -2,7 +2,7 @@ import { Component, ViewEncapsulation, computed, inject, signal } from '@angular
 import { FormBuilder, FormsModule, NgForm, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService, apiMessage } from '../../core/auth.service';
-import { OrderService, OrderView } from '../../core/order.service';
+import { CANCEL_CHOICE, OrderService, OrderView } from '../../core/order.service';
 import { ProductService } from '../../core/product.service';
 import { CartService } from '../../core/cart.service';
 import { WishlistService } from '../../core/wishlist.service';
@@ -59,8 +59,9 @@ export class Account {
   protected profile = { fullName: this.u?.fullName ?? '', phone: this.u?.phone ?? '', address: this.u?.address ?? '' };
 
   protected async cancelOrder(o: OrderView): Promise<void> {
-    if (!(await this.cf.ask('Hủy đơn hàng?', `Đơn ${o.orderCode} sẽ bị hủy và hàng được trả lại kho.`, 'Hủy đơn'))) return;
-    try { await this.orderSvc.cancel(o); this.toast.show(`Đã hủy đơn ${o.orderCode}`); }
+    const reason = await this.cf.askWithChoice('Hủy đơn hàng?', `Đơn ${o.orderCode} sẽ bị hủy${o.amountReceived ? ' và cửa hàng sẽ hoàn lại số tiền đã nhận' : ''}.`, 'Hủy đơn', CANCEL_CHOICE);
+    if (reason === null) return;
+    try { await this.orderSvc.cancel(o, reason); this.toast.show(`Đã hủy đơn ${o.orderCode}`); }
     catch (error) { this.toast.show(apiMessage(error)); }
   }
   protected useVoucher(code: string): void { this.cart.setVoucher(code); this.router.navigateByUrl('/gio-hang'); }

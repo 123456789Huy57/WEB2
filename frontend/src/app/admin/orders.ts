@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { apiMessage } from '../core/auth.service';
 import { DatePipe } from '@angular/common';
 import { OrderService, OrderView, ORDER_STATUS, PAYMENT_LABEL, STATUS_FLOW, isPrepaid } from '../core/order.service';
@@ -8,11 +8,12 @@ import { ConfirmService } from '../core/confirm.service';
 import { OrderStatus } from '../core/models';
 import { norm } from '../core/storage';
 import { VndPipe } from '../shared/vnd.pipe';
+import { CancelOrder } from './cancel-order';
 import { OrderMoney } from './order-money';
 
 @Component({
   selector: 'fm-admin-orders',
-  imports: [DatePipe, VndPipe, OrderMoney],
+  imports: [DatePipe, VndPipe, OrderMoney, CancelOrder],
   template: `
     <div class="adm-head"><div><h1 class="h2">Đơn hàng</h1><p>Chuyển trạng thái theo từng bước. Đơn hủy tự trả hàng về kho; khách thấy trạng thái mới ngay trong Tài khoản.</p></div></div>
     <fm-order-money (changed)="orders.reload()" />
@@ -61,6 +62,7 @@ import { OrderMoney } from './order-money';
         }
       </tbody>
     </table></div></div>
+    <fm-cancel-order />
   `
 })
 export class AdminOrders {
@@ -81,6 +83,7 @@ export class AdminOrders {
     const k = norm(this.query() || this.q() || '');
     return this.orders.all().filter(o => (this.filter() === 'all' || o.status === this.filter()) && (!k || norm(`${o.orderCode} ${o.customer.name} ${o.customer.phone}`).includes(k)));
   });
+  private cancelDlg = viewChild.required(CancelOrder);
   protected refunding = signal('');
   /** Đơn VNPay chưa trả tiền: không xác nhận/giao được, chỉ chờ khách trả hoặc hủy */
   protected waitingPayment(o: OrderView): boolean { return isPrepaid(o.paymentMethod) && o.paymentStatus === 'unpaid' && o.status === 'pending'; }
@@ -96,8 +99,8 @@ export class AdminOrders {
   protected toggle(code: string): void { this.open.set(this.open() === code ? '' : code); }
   protected async set(o: OrderView, s: OrderStatus, el?: HTMLSelectElement): Promise<void> {
     if (el) el.value = o.status; // chỉ đổi khi server xác nhận
-    if (s === 'cancelled' && !(await this.cf.ask('Hủy đơn?', `Đơn ${o.orderCode} sẽ bị hủy và hàng được trả lại kho.`, 'Hủy đơn'))) return;
-    try { await this.orders.setStatus(o.orderCode, s); this.toast.show(`Đơn ${o.orderCode}: ${ORDER_STATUS[s]}`); }
+    if (s === 'cancelled') { this.cancelDlg().open(o); return; }
+    try { await this.orders.setStatus(o, s); this.toast.show(`Đơn ${o.orderCode}: ${ORDER_STATUS[s]}`); }
     catch (error) { this.toast.show(apiMessage(error)); await this.orders.reload(); }
   }
 }

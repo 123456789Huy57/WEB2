@@ -7,7 +7,7 @@ import { AuthService } from './auth.service';
 import { CartService } from './cart.service';
 import { boughtBefore } from './cart-rules';
 import { vnd } from './storage';
-import { CheckoutInfo, Order, OrderStatus, Product, User } from './models';
+import { Cancellation, CancelReason, CheckoutInfo, Order, OrderStatus, Product, User } from './models';
 
 export const ORDER_STATUS: Record<OrderStatus, string> = {
   pending: 'Chờ xác nhận', confirmed: 'Đã xác nhận', preparing: 'Đang soạn hàng', shipping: 'Đang giao', delivered: 'Đã giao', cancelled: 'Đã hủy'
@@ -15,6 +15,19 @@ export const ORDER_STATUS: Record<OrderStatus, string> = {
 /** Thứ tự trạng thái để admin chuyển bước tiếp theo */
 export const STATUS_FLOW: OrderStatus[] = ['pending', 'confirmed', 'preparing', 'shipping', 'delivered'];
 export const PAYMENT_LABEL = { cod: 'Tiền mặt khi nhận', vnpay: 'VNPay', bank: 'Chuyển khoản QR' } as const;
+/** Lý do hủy hiện ở trang quản trị, theo thứ tự hay gặp khi giao hàng */
+export const CANCEL_REASON: Record<CancelReason, string> = {
+  khong_lien_lac: 'Không liên lạc được khách', khach_tu_choi: 'Khách không nhận hàng', sai_dia_chi: 'Sai địa chỉ', khach_doi_y: 'Khách đổi ý', het_hang: 'Cửa hàng hết hàng', khac: 'Lý do khác', qua_han: 'Quá hạn thanh toán hoặc xác nhận'
+};
+/** Cùng lý do, viết cho khách đọc */
+export const CANCEL_REASON_FOR_CUSTOMER: Record<CancelReason, string> = {
+  khong_lien_lac: 'Cửa hàng không liên lạc được với bạn', khach_tu_choi: 'Đơn giao không thành công', sai_dia_chi: 'Địa chỉ giao chưa đúng', khach_doi_y: 'Bạn đổi ý', het_hang: 'Cửa hàng hết hàng', khac: 'Lý do khác', qua_han: 'Đơn quá hạn thanh toán hoặc xác nhận'
+};
+/** Lý do khách chọn được khi tự hủy; không bắt buộc chọn */
+export const CANCEL_CHOICE = {
+  label: 'Lý do hủy (không bắt buộc)',
+  options: (['khach_doi_y', 'sai_dia_chi', 'khac'] as const).map(value => ({ value, label: value === 'khach_doi_y' ? 'Mình đổi ý' : value === 'sai_dia_chi' ? 'Mình điền sai địa chỉ hoặc giờ nhận' : 'Lý do khác' }))
+};
 /** Trả trước: giữ hàng có hạn, chưa trả thì cửa hàng chưa xử lý đơn */
 export const isPrepaid = (m: string) => m === 'vnpay' || m === 'bank';
 /** Thông tin chuyển khoản cho một đơn (mã QR đã điền sẵn số tiền và nội dung). amount: số cần chuyển lúc này, đã trừ phần đã nhận */
@@ -92,12 +105,11 @@ export class OrderService {
   /** Bỏ khóa khi khách sửa thông tin đơn (lần bấm sau là một yêu cầu mới) */
   resetAttempt(): void { this.pendingKey = null; }
 
-  /** Admin chuyển trạng thái. Gửi kèm trạng thái đang thấy để không ghi đè thay đổi của người khác. */
-  async setStatus(code: string, status: OrderStatus): Promise<void> {
-    const o = this.byCode(code);
-    if (!o || o.status === status) return;
-    const updated = await firstValueFrom(this.http.patch<Order>(`/api/admin/orders/${o.id}/status`, { status, expectedStatus: o.status }));
+  /** Admin chuyển trạng thái. Gửi kèm trạng thái đang thấy để không ghi đè thay đổi của người khác. Trả về đơn mới từ server. */
+  async setStatus(o: Pick<Order, 'id' | 'status'>, status: OrderStatus, cancellation?: Pick<Cancellation, 'reason' | 'note' | 'restock'>): Promise<Order & { notRestocked?: { name: string; quantity: number }[] }> {
+    const updated = await firstValueFrom(this.http.patch<Order>(`/api/admin/orders/${o.id}/status`, { status, expectedStatus: o.status, ...(cancellation ? { cancellation } : {}) }));
     this.replace(updated);
+    return updated;
   }
   /** Khách chỉ hủy được khi cửa hàng chưa bắt đầu soạn hàng, và đơn chưa thanh toán online */
   canCancel(o: Order): boolean { return (o.status === 'pending' || o.status === 'confirmed') && o.paymentStatus === 'unpaid'; }
@@ -128,8 +140,8 @@ export class OrderService {
     await firstValueFrom(this.http.post(`/api/admin/orders/${o.id}/confirm-payment`, {}));
     await this.reload();
   }
-  async cancel(o: Order): Promise<void> {
-    this.replace(await firstValueFrom(this.http.post<Order>(`/api/users/me/orders/${o.id}/cancel`, {})));
+  async cancel(o: Order, reason = ''): Promise<void> {
+    this.replace(await firstValueFrom(this.http.post<Order>(`/api/users/me/orders/${o.id}/cancel`, reason ? { reason } : {})));
   }
   /** Mua lại: server thêm món còn bán vào giỏ theo giá mới; trả về các món không thêm được */
   async reorder(o: Order): Promise<{ productId: string; name: string; code: string }[]> {

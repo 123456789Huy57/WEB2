@@ -3,9 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { OrderService, ORDER_STATUS, STATUS_FLOW } from '../core/order.service';
+import { CANCEL_REASON, OrderService, ORDER_STATUS, STATUS_FLOW } from '../core/order.service';
 import { ProductService } from '../core/product.service';
-import { OrderStatus, Product } from '../core/models';
+import { CancelReason, OrderStatus, Product } from '../core/models';
 import { VndPipe } from '../shared/vnd.pipe';
 
 interface DashboardData {
@@ -14,6 +14,7 @@ interface DashboardData {
   last7Days: { date: string; revenue: number; orders: number }[];
   topProducts: { productId: string; name: string; unit: string; qty: number; revenue: number }[];
   customers: number; activeProducts: number; lowStock: { id: string; name: string; unit: string; stock: number }[];
+  cancelReasons?: { reason: CancelReason | null; n: number }[];
 }
 
 interface Rule { from: string; to: string; fromName: string; toName: string; count: number; support: number; confidence: number; lift: number; }
@@ -51,6 +52,10 @@ interface RulesData {
             <li><span>{{ s.label }}</span><span class="track"><i [style.width.%]="s.pct"></i></span><b class="num">{{ s.n }}</b></li>
           }
         </ul>
+        @if (reasons().length) {
+          <h3 class="h4 st-sub">Lý do hủy, 30 ngày qua</h3>
+          <ul class="st-list st-why">@for (r of reasons(); track r.label) { <li><span>{{ r.label }}</span><b class="num">{{ r.n }}</b></li> }</ul>
+        }
         <a class="link-btn" routerLink="/admin/don-hang" style="display:inline-block;margin-top:18px">Xử lý đơn hàng</a>
       </section>
     </div>
@@ -158,6 +163,7 @@ export class Dashboard {
     const all = this.totalOrders() || 1;
     return [...STATUS_FLOW, 'cancelled' as OrderStatus].map(k => { const n = this.count(k); return { key: k, label: ORDER_STATUS[k], n, pct: (n / all) * 100 }; });
   });
+  protected reasons = computed(() => (this.d()?.cancelReasons ?? []).map(r => ({ label: r.reason ? CANCEL_REASON[r.reason] : 'Không ghi lý do', n: r.n })));
   protected top = computed(() => (this.d()?.topProducts ?? []).slice(0, 6).map(t => {
     const p = this.ps.get(t.productId);
     return { name: p ? this.ps.shortName(p) : t.name, qty: p ? this.ps.qtyLabel(p, t.qty) : String(t.qty), rev: t.revenue };

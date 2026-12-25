@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { OrderService, OrderView, ORDER_STATUS, PAYMENT_LABEL, isPrepaid, STATUS_FLOW } from '../core/order.service';
+import { CANCEL_REASON_FOR_CUSTOMER, OrderService, OrderView, ORDER_STATUS, PAYMENT_LABEL, isPrepaid, STATUS_FLOW } from '../core/order.service';
 import { ProductService } from '../core/product.service';
 import { ToastService } from '../core/toast.service';
 import { UiService } from '../core/ui.service';
@@ -26,6 +26,8 @@ import { ImgFallbackDirective } from './img-fallback.directive';
           <li [class.done]="i <= stepIndex()" [attr.aria-current]="i === stepIndex() ? 'step' : null">{{ status[s] }}</li>
         }
       </ol>
+    } @else if (o().cancellation; as x) {
+      <p class="small muted o-why">{{ why[x.reason] }}</p>
     }
     <div class="o-items">
       @for (l of o().lines; track l.p.id) {
@@ -70,6 +72,7 @@ export class OrderCard {
   protected orders = inject(OrderService);
   protected status = ORDER_STATUS;
   protected payLabel = PAYMENT_LABEL;
+  protected why = CANCEL_REASON_FOR_CUSTOMER;
   protected prepaid = isPrepaid;
   protected flow = STATUS_FLOW;
   protected open = signal(false);

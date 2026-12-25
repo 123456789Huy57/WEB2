@@ -52,6 +52,9 @@ export interface OrderItem {
   productId: string; productNameSnapshot: string; unitSnapshot: string; unitPriceSnapshot: number;
   quantity: number; lineTotal: number; image_url?: string;
 }
+export type CancelReason = 'khach_doi_y' | 'khong_lien_lac' | 'khach_tu_choi' | 'sai_dia_chi' | 'het_hang' | 'qua_han' | 'khac';
+/** Vì sao đơn bị hủy. Khách chỉ nhận được lý do và bên hủy; ghi chú và số hàng trả kho chỉ có ở trang quản trị. */
+export interface Cancellation { reason: CancelReason; by: 'customer' | 'admin' | 'system'; at: string; note?: string; restock?: { productId: string; quantity: number }[]; }
 export interface OrderHistory { from: OrderStatus | null; to: OrderStatus; actorId?: string; at: string; }
 export interface Order {
   id: string; orderCode: string; userId: string; createdAt: string; updatedAt?: string;
@@ -62,6 +65,7 @@ export interface Order {
   amountReceived?: number; refundDue?: number;
   customer: { name: string; phone: string; email?: string; address: string; note?: string; slot?: string };
   history: OrderHistory[];
+  cancellation?: Cancellation;
 }
 export interface CheckoutInfo { name: string; phone: string; email: string; address: string; note: string; slot: string; payment: PaymentMethod; }
 /** Giỏ/báo giá do server tính */

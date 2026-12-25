@@ -2,7 +2,7 @@ import { Component, ViewEncapsulation, effect, inject, input, signal } from '@an
 import { apiMessage } from '../../core/auth.service';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { OrderService, OrderView } from '../../core/order.service';
+import { CANCEL_CHOICE, OrderService, OrderView } from '../../core/order.service';
 import { ToastService } from '../../core/toast.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { OrderCard } from '../../shared/order-card';
@@ -59,8 +59,9 @@ export class OrderLookup {
     this.foundCode.set(o?.orderCode ?? '');
   }
   protected async cancel(o: OrderView): Promise<void> {
-    if (!(await this.cf.ask('Hủy đơn hàng?', `Đơn ${o.orderCode} sẽ bị hủy và hàng được trả lại kho.`, 'Hủy đơn'))) return;
-    try { await this.orders.cancel(o); this.toast.show(`Đã hủy đơn ${o.orderCode}`); }
+    const reason = await this.cf.askWithChoice('Hủy đơn hàng?', `Đơn ${o.orderCode} sẽ bị hủy${o.amountReceived ? ' và cửa hàng sẽ hoàn lại số tiền đã nhận' : ''}.`, 'Hủy đơn', CANCEL_CHOICE);
+    if (reason === null) return;
+    try { await this.orders.cancel(o, reason); this.toast.show(`Đã hủy đơn ${o.orderCode}`); }
     catch (error) { this.toast.show(apiMessage(error)); }
   }
 }

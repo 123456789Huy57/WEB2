@@ -34,6 +34,8 @@
 .st-list li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 32px; gap: 12px; align-items: center; font-size: 15px; }
 .st-list .track { height: 8px; background: var(--stone); border-radius: 8px; overflow: hidden; }
 .st-list .track i { display: block; height: 100%; background: var(--forest); }
+.st-sub { margin: 24px 0 10px; font-size: 16px; font-weight: 600; }
+.st-why li { grid-template-columns: minmax(0, 1fr) 32px; }
 .tbl-wrap { overflow-x: auto; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
 .tbl th { text-align: left; font-weight: 500; color: var(--muted); font-size: var(--t-small); padding: 10px 12px; border-bottom: 1px solid var(--stone-2); white-space: nowrap; }
