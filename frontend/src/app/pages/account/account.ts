@@ -17,10 +17,11 @@ import { OrderCard } from '../../shared/order-card';
 type Tab = 'orders' | 'wish' | 'vouchers' | 'profile';
 
 import { matchFieldsValidator } from '../../shared/validators';
+import { WriteGuardDirective } from '../../shared/write-guard.directive';
 
 @Component({
   selector: 'fm-account',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, ProductCard, VoucherList, OrderCard],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, ProductCard, VoucherList, OrderCard, WriteGuardDirective],
   templateUrl: './account.html',
   styleUrl: './account.css',
   encapsulation: ViewEncapsulation.None

@@ -7,6 +7,7 @@ import { ConfirmService } from '../core/confirm.service';
 import { OrderStatus } from '../core/models';
 import { ToastService } from '../core/toast.service';
 import { VndPipe } from '../shared/vnd.pipe';
+import { WriteGuardDirective } from '../shared/write-guard.directive';
 
 interface RefundPayment { id: string; orderCode: string; txnRef: string; transactionNo?: string; amount: number; paidAt?: string; createdAt: string; responseCode?: string; orderStatus?: OrderStatus; }
 interface Transfer { id: string; amount: number; hint: string; transactionNo?: string; createdAt: string; }
@@ -18,7 +19,7 @@ const MATCHED: Record<string, string> = {
 /** Hai danh sách tiền cần người xử lý ở trang Đơn hàng: khoản cần hoàn cho khách, và tiền vào chưa khớp đơn nào */
 @Component({
   selector: 'fm-order-money',
-  imports: [DatePipe, VndPipe],
+  imports: [DatePipe, VndPipe, WriteGuardDirective],
   template: `
     @if (refunds().length) {
       <section class="card money" aria-labelledby="h-refund">
@@ -29,7 +30,7 @@ const MATCHED: Record<string, string> = {
             <li>
               <div><b class="num">{{ p.orderCode }}</b><span class="small muted">{{ why(p) }}</span><span class="small muted num">{{ p.transactionNo || p.txnRef }} · {{ p.paidAt || p.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span></div>
               <b class="num amt">{{ p.amount | vnd }}</b>
-              <button class="btn btn-forest btn-sm" type="button" [disabled]="busy() === p.id" (click)="refund(p)">Đã hoàn tiền<span class="sr"> đơn {{ p.orderCode }}</span></button>
+              <button class="btn btn-forest btn-sm" type="button" [disabled]="busy() === p.id" fmWrite (click)="refund(p)">Đã hoàn tiền<span class="sr"> đơn {{ p.orderCode }}</span></button>
             </li>
           }
         </ul>
@@ -47,14 +48,14 @@ const MATCHED: Record<string, string> = {
               @if (skipping() === t.id) {
                 <form (submit)="$event.preventDefault(); ignore(t, $any(why).value)">
                   <input #why class="adm-input" placeholder="Lý do bỏ qua" minlength="3" maxlength="200" required [attr.aria-label]="'Lý do bỏ qua khoản ' + t.hint">
-                  <button class="btn btn-stone btn-sm" type="submit" [disabled]="busy() === t.id">Bỏ qua</button>
+                  <button class="btn btn-stone btn-sm" fmWrite type="submit" [disabled]="busy() === t.id">Bỏ qua</button>
                   <button class="link-btn" type="button" (click)="skipping.set('')">Quay lại</button>
                 </form>
               } @else {
                 <form (submit)="$event.preventDefault(); match(t, $any(code).value)">
                   <input #code class="adm-input num" placeholder="Mã đơn FM-…" required [attr.aria-label]="'Mã đơn cho khoản ' + t.hint">
-                  <button class="btn btn-forest btn-sm" type="submit" [disabled]="busy() === t.id">Gán vào đơn</button>
-                  <button class="link-btn" type="button" (click)="skipping.set(t.id)">Bỏ qua</button>
+                  <button class="btn btn-forest btn-sm" fmWrite type="submit" [disabled]="busy() === t.id">Gán vào đơn</button>
+                  <button class="link-btn" type="button" fmWrite (click)="skipping.set(t.id)">Bỏ qua</button>
                 </form>
               }
             </li>

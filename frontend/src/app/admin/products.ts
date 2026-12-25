@@ -9,16 +9,17 @@ import { Product } from '../core/models';
 import { norm } from '../core/storage';
 import { VndPipe } from '../shared/vnd.pipe';
 import { ImgFallbackDirective } from '../shared/img-fallback.directive';
+import { WriteGuardDirective } from '../shared/write-guard.directive';
 
 const PAGE = 20;
 
 @Component({
   selector: 'fm-admin-products',
-  imports: [ReactiveFormsModule, RouterLink, VndPipe, ImgFallbackDirective],
+  imports: [ReactiveFormsModule, RouterLink, VndPipe, ImgFallbackDirective, WriteGuardDirective],
   template: `
     <div class="adm-head">
       <div><h1 class="h2">Sản phẩm</h1><p>{{ data.products().length }} sản phẩm · {{ hidden() }} đang ẩn khỏi cửa hàng</p></div>
-      <button class="btn btn-forest" type="button" (click)="edit(null)">Thêm sản phẩm</button>
+      <button class="btn btn-forest" type="button" fmWrite (click)="edit(null)">Thêm sản phẩm</button>
     </div>
     <div class="toolbar">
       <input class="adm-input" type="search" placeholder="Tìm tên, thương hiệu, mã sản phẩm" [value]="q()" (input)="q.set($any($event.target).value); page.set(0)" aria-label="Tìm sản phẩm">
@@ -44,7 +45,7 @@ const PAGE = 20;
             <td><span class="pill" [class.on]="p.active !== false">{{ p.active === false ? 'Đang ẩn' : 'Đang bán' }}</span></td>
             <td class="r" style="white-space:nowrap">
               <button class="link-btn" type="button" (click)="edit(p)">Sửa</button>
-              <button class="link-btn" type="button" style="margin-left:12px" (click)="toggleActive(p)">{{ p.active === false ? 'Hiện' : 'Ẩn' }}</button>
+              <button class="link-btn" type="button" style="margin-left:12px" fmWrite (click)="toggleActive(p)">{{ p.active === false ? 'Hiện' : 'Ẩn' }}</button>
               <a class="link-btn" style="margin-left:12px" [routerLink]="['/san-pham', p.slug || p.id]" target="_blank">Xem</a>
             </td>
           </tr>
@@ -68,7 +69,7 @@ const PAGE = 20;
           <div class="field"><label for="pf-unit">Đơn vị bán</label><select id="pf-unit" formControlName="unit"><option>Kg</option><option>Gói</option><option>Hộp</option><option>Chai</option><option>Khay</option><option>Trái</option><option>Bó</option><option>Lon</option><option>Túi</option><option>Bao</option><option>Cái</option><option>Lốc</option><option>Thùng</option><option>Vỉ</option><option>Bịch</option><option>Hũ</option><option>Quả</option></select></div>
           <div class="field"><label for="pf-stock">Tồn kho</label><input id="pf-stock" type="number" min="0" step="0.5" formControlName="stock" readonly><span class="hint">Tồn kho được quản lý riêng tại mục Tồn kho.</span>@if (bad('stock')) { <span class="err">Tồn kho không âm</span> }</div>
           <div class="field full"><label for="pf-img">Link ảnh</label><input id="pf-img" formControlName="image_url" placeholder="https://..."></div>
-          <div class="field full"><label for="pf-upload">Tải ảnh từ máy</label><input id="pf-upload" type="file" accept="image/png,image/jpeg,image/webp" [disabled]="uploading()" (change)="upload($event)"><span class="hint">{{ uploading() ? 'Đang tải ảnh…' : 'PNG, JPEG hoặc WebP, tối đa 2 MB.' }}</span></div>
+          <div class="field full"><label for="pf-upload">Tải ảnh từ máy</label><input fmWrite id="pf-upload" type="file" accept="image/png,image/jpeg,image/webp" [disabled]="uploading()" (change)="upload($event)"><span class="hint">{{ uploading() ? 'Đang tải ảnh…' : 'PNG, JPEG hoặc WebP, tối đa 2 MB.' }}</span></div>
           <div class="field full"><label for="pf-gallery">Ảnh bổ sung</label><textarea id="pf-gallery" formControlName="galleryText" placeholder="Mỗi dòng một link ảnh"></textarea></div>
           <div class="field"><label for="pf-origin">Xuất xứ</label><input id="pf-origin" formControlName="origin"></div>
           <div class="field"><label for="pf-tags">Từ khóa</label><input id="pf-tags" formControlName="tagsText" placeholder="Rau xanh, ăn chay"></div>
@@ -85,7 +86,7 @@ const PAGE = 20;
           <div class="field full"><label for="pf-desc">Mô tả</label><textarea id="pf-desc" formControlName="description"></textarea></div>
           <label class="check full"><input type="checkbox" formControlName="active"> Đang bán (hiện ở cửa hàng)</label>
         </div>
-        <div class="acts"><button class="btn btn-stone" type="button" (click)="dlg.close()">Hủy</button><button class="btn btn-forest" type="submit" [disabled]="saving() || uploading()">{{ saving() ? 'Đang lưu…' : 'Lưu' }}</button></div>
+        <div class="acts"><button class="btn btn-stone" type="button" (click)="dlg.close()">Hủy</button><button fmWrite class="btn btn-forest" type="submit" [disabled]="saving() || uploading()">{{ saving() ? 'Đang lưu…' : 'Lưu' }}</button></div>
       </form>
     </dialog>
   `

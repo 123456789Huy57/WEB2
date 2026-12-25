@@ -16,6 +16,8 @@ export class AuthService {
   readonly user = signal<User | null>(null);
   readonly csrfToken = signal('');
   readonly isAdmin = computed(() => this.user()?.role === 'admin');
+  /** Tài khoản quản trị demo: server chặn mọi lệnh ghi, giao diện khóa sẵn các nút (fmWrite) */
+  readonly readOnly = computed(() => this.user()?.readOnly === true);
   /** Lần khôi phục phiên lúc mở trang. Guard và giỏ hàng chờ promise này: server vừa ngủ dậy trả lời chậm
    *  thì khách đã đăng nhập không bị đẩy sang trang Đăng nhập, giỏ không báo lỗi oan. */
   private started: Promise<void> | null = null;

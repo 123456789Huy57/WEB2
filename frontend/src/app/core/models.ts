@@ -46,7 +46,9 @@ export interface Store { id: string; name: string; address: string; phone: strin
 export type Role = 'customer' | 'admin';
 export interface User { id: string; fullName: string; email: string; phone: string; address: string; role: Role; isActive?: boolean; createdAt?: string;
   /** Chỉ có trong danh sách của admin: tính trên mọi đơn không bị hủy */
-  orderCount?: number; spent?: number; }
+  orderCount?: number; spent?: number;
+  /** Tài khoản demo chỉ xem. Server gửi kèm phiên đăng nhập; không có trường này thì dùng đủ quyền */
+  readOnly?: boolean; }
 export type PaymentMethod = 'cod' | 'vnpay' | 'bank';
 export type OrderStatus = 'pending' | 'confirmed' | 'preparing' | 'shipping' | 'delivered' | 'cancelled';
 /** Dòng đơn lưu bản chụp tên/giá lúc đặt */

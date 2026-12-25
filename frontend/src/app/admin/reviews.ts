@@ -5,13 +5,14 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { apiMessage } from '../core/auth.service';
 import { ToastService } from '../core/toast.service';
+import { WriteGuardDirective } from '../shared/write-guard.directive';
 
 interface AdminReview { id: string; productId: string; productName?: string; userName: string; rating: number; comment: string; createdAt: string; hidden: boolean; }
 
 /** Kiểm duyệt đánh giá: ẩn đánh giá vi phạm (không xóa, để còn đối chiếu), hiện lại khi cần. */
 @Component({
   selector: 'fm-admin-reviews',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, WriteGuardDirective],
   template: `
     <div class="adm-head"><div><h1 class="h2">Đánh giá</h1><p>Chỉ khách đã nhận hàng mới đánh giá được. Đánh giá bị ẩn không tính vào điểm sản phẩm.</p></div></div>
     <div class="toolbar">
@@ -32,7 +33,7 @@ interface AdminReview { id: string; productId: string; productName?: string; use
             <td style="max-width:360px">{{ r.comment || '—' }}</td>
             <td class="num small">{{ r.createdAt | date: 'dd/MM/yyyy' }}</td>
             <td><span class="pill" [class.on]="!r.hidden">{{ r.hidden ? 'Đã ẩn' : 'Đang hiện' }}</span></td>
-            <td class="r"><button class="link-btn" type="button" (click)="toggle(r)">{{ r.hidden ? 'Hiện lại' : 'Ẩn' }}</button></td>
+            <td class="r"><button class="link-btn" type="button" fmWrite (click)="toggle(r)">{{ r.hidden ? 'Hiện lại' : 'Ẩn' }}</button></td>
           </tr>
         } @empty { <tr><td colspan="7" class="empty-row">Chưa có đánh giá nào khớp.</td></tr> }
       </tbody>

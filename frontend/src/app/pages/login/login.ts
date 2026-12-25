@@ -36,7 +36,7 @@ type Errors = Partial<Record<'identifier' | 'password' | 'fullName' | 'phone' | 
               <span id="in-pw-err" class="err small">{{ fe().password }}</span>
               <span class="hint demo-hint">Tài khoản demo:
                 <button type="button" (click)="fillDemo('customer')">Khách {{ demo.customer.id }}</button> ·
-                <button type="button" (click)="fillDemo('admin')">Quản trị {{ demo.admin.id }}</button>
+                <button type="button" (click)="fillDemo('admin')">Quản trị {{ demo.admin.id }}</button> (chỉ xem)
               </span>
             </div>
             <div class="auth-row">

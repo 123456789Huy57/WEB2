@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ToastService } from '../core/toast.service';
 import { POST_TYPE_LABEL, PostType } from '../core/community.service';
+import { WriteGuardDirective } from '../shared/write-guard.directive';
 
 interface AdminPost {
   id: string; authorName: string; type: PostType; text: string; createdAt: number;
@@ -16,7 +17,7 @@ const PAGE = 50;
 /** Duyệt bài Cộng đồng: ẩn bài vi phạm (không xóa, hiện lại được), lọc bài đã ẩn, tìm theo nội dung hoặc tác giả */
 @Component({
   selector: 'fm-admin-community',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, WriteGuardDirective],
   template: `
     <div class="adm-head"><div><h1 class="h2">Cộng đồng</h1><p>Ẩn bài vi phạm nội quy. Bài ẩn biến mất khỏi trang Cộng đồng nhưng vẫn giữ ở đây để hiện lại khi cần.</p></div></div>
     <div class="toolbar">
@@ -42,7 +43,7 @@ const PAGE = 50;
             <td><span class="pill" [class.on]="!p.hidden" [class.warn]="p.hidden">{{ p.hidden ? 'Đã ẩn' : 'Đang hiện' }}</span></td>
             <td class="r">
               @if (!p.hidden) { <a class="link-btn" routerLink="/cong-dong" target="_blank" rel="noopener">Xem</a> · }
-              <button class="link-btn" type="button" [disabled]="busy() === p.id" (click)="toggle(p)">{{ p.hidden ? 'Hiện lại' : 'Ẩn' }}</button>
+              <button class="link-btn" type="button" [disabled]="busy() === p.id" fmWrite (click)="toggle(p)">{{ p.hidden ? 'Hiện lại' : 'Ẩn' }}</button>
             </td>
           </tr>
         } @empty { <tr><td colspan="6" class="empty-row">{{ loading() ? 'Đang tải…' : 'Không có bài viết nào khớp.' }}</td></tr> }

@@ -12,13 +12,14 @@ import { VndPipe } from '../shared/vnd.pipe';
 import { AdminOrder, AdminOrdersService, OrderPage, OrderTab } from './admin-orders.service';
 import { CancelOrder } from './cancel-order';
 import { OrderMoney } from './order-money';
+import { WriteGuardDirective } from '../shared/write-guard.directive';
 
 const TABS: OrderTab[] = ['todo', 'all', ...STATUS_FLOW, 'cancelled'];
 
 /** Bộ lọc nằm trên địa chỉ trang (?nhom=&q=&tra=&tu=&den=&trang=): gửi link cho nhau được, bấm lùi về đúng danh sách cũ. */
 @Component({
   selector: 'fm-admin-orders',
-  imports: [DatePipe, VndPipe, OrderMoney, CancelOrder],
+  imports: [DatePipe, VndPipe, OrderMoney, CancelOrder, WriteGuardDirective],
   template: `
     <div class="adm-head"><div><h1 class="h2">Đơn hàng</h1><p>Chuyển trạng thái theo từng bước. Đơn hủy tự trả hàng về kho; khách thấy trạng thái mới ngay trong Tài khoản.</p></div></div>
     <fm-order-money (changed)="load()" />
@@ -51,10 +52,10 @@ const TABS: OrderTab[] = ['todo', 'all', ...STATUS_FLOW, 'cancelled'];
             <td><span class="pill" [class.on]="o.status === 'delivered'" [class.warn]="o.status === 'cancelled'">{{ st[o.status] }}</span></td>
             <td class="r act">
               @if (waiting(o)) {
-                @if (o.paymentMethod === 'bank') { <button class="btn btn-stone btn-sm" type="button" [disabled]="busy() === o.id" (click)="confirmPaid(o)">Đã nhận tiền</button> }
+                @if (o.paymentMethod === 'bank') { <button class="btn btn-stone btn-sm" type="button" [disabled]="busy() === o.id" fmWrite (click)="confirmPaid(o)">Đã nhận tiền</button> }
                 @else { <span class="small muted">Chờ khách thanh toán</span> }
-              } @else if (next(o.status); as n) { <button class="btn btn-forest btn-sm" type="button" [disabled]="busy() === o.id" (click)="advance(o, n)">{{ nextLabel[n] }}</button> }
-              @if (canCancel(o.status)) { <button class="link-btn" type="button" (click)="cancelDlg().open(o)">{{ o.status === 'shipping' ? 'Giao không được' : 'Hủy' }}</button> }
+              } @else if (next(o.status); as n) { <button class="btn btn-forest btn-sm" type="button" [disabled]="busy() === o.id" fmWrite (click)="advance(o, n)">{{ nextLabel[n] }}</button> }
+              @if (canCancel(o.status)) { <button class="link-btn" type="button" fmWrite (click)="cancelDlg().open(o)">{{ o.status === 'shipping' ? 'Giao không được' : 'Hủy' }}</button> }
               <button class="link-btn" type="button" [attr.aria-expanded]="open() === o.id" (click)="open.set(open() === o.id ? '' : o.id)">{{ open() === o.id ? 'Ẩn' : 'Chi tiết' }}<span class="sr"> đơn {{ o.orderCode }}</span></button>
             </td>
           </tr>

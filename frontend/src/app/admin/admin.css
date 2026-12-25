@@ -14,6 +14,7 @@
 .adm-main { padding: 0 clamp(20px, 3vw, 40px) 64px; min-width: 0; }
 .adm-top { display: flex; justify-content: flex-end; align-items: center; gap: 16px; height: 64px; }
 .adm-menu { display: none; margin-right: auto; }
+.adm-demo { margin: 0 0 16px; padding: 10px 14px; border-radius: var(--r); background: var(--yellow); color: var(--ink); font-size: 15px; }
 .adm-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 24px; margin: 8px 0 24px; }
 .adm-head .h2 { font-size: clamp(30px, 3vw, 40px); }
 .adm-head p { margin-top: 6px; color: var(--muted); }

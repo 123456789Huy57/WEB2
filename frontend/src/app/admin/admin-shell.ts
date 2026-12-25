@@ -35,6 +35,7 @@ import { ConfirmService } from '../core/confirm.service';
           <button class="btn btn-stone btn-sm adm-menu" type="button" (click)="navOpen.set(!navOpen())" [attr.aria-expanded]="navOpen()">Menu</button>
           <span class="muted small">Xin chào, {{ auth.user()?.fullName }}</span>
         </header>
+        @if (auth.readOnly()) { <p class="adm-demo" role="note">Tài khoản demo chỉ xem được. Số điện thoại, email, địa chỉ đã được che.</p> }
         <router-outlet />
       </div>
     </div>

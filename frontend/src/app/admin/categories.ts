@@ -5,15 +5,16 @@ import { DataService } from '../core/data.service';
 import { apiMessage } from '../core/auth.service';
 import { ToastService } from '../core/toast.service';
 import { norm } from '../core/storage';
+import { WriteGuardDirective } from '../shared/write-guard.directive';
 
 @Component({
-  selector: 'fm-admin-categories', imports: [ReactiveFormsModule],
+  selector: 'fm-admin-categories', imports: [ReactiveFormsModule, WriteGuardDirective],
   template: `
-    <div class="adm-head"><div><h1 class="h2">Danh mục</h1><p>Quản lý quầy hàng và danh mục con.</p></div><button class="btn btn-forest" type="button" (click)="edit(null)">Thêm danh mục</button></div>
+    <div class="adm-head"><div><h1 class="h2">Danh mục</h1><p>Quản lý quầy hàng và danh mục con.</p></div><button class="btn btn-forest" type="button" fmWrite (click)="edit(null)">Thêm danh mục</button></div>
     <div class="toolbar"><input class="adm-input" type="search" placeholder="Tìm danh mục" aria-label="Tìm danh mục" [value]="q()" (input)="q.set($any($event.target).value)"></div>
     <div class="card tbl-wrap" tabindex="0"><table class="tbl"><thead><tr><th>Tên</th><th>Đường dẫn</th><th>Sản phẩm đang bán</th><th>Thứ tự</th><th>Trạng thái</th><th><span class="sr">Thao tác</span></th></tr></thead><tbody>
       @for (category of list(); track category.id) {
-        <tr><td class="nm">{{ category.name }}<br><span class="muted small">{{ category.subcategories.length }} danh mục con</span></td><td>{{ category.slug }}</td><td>{{ category.productCount }}</td><td>{{ category.sortOrder }}</td><td>{{ category.active === false ? 'Đang ẩn' : 'Đang hiện' }}</td><td><button class="link-btn" type="button" (click)="edit(category)">Sửa</button><button class="link-btn" type="button" style="margin-left:16px" [disabled]="busy()" (click)="toggle(category)">{{ category.active === false ? 'Hiện' : 'Ẩn' }}</button></td></tr>
+        <tr><td class="nm">{{ category.name }}<br><span class="muted small">{{ category.subcategories.length }} danh mục con</span></td><td>{{ category.slug }}</td><td>{{ category.productCount }}</td><td>{{ category.sortOrder }}</td><td>{{ category.active === false ? 'Đang ẩn' : 'Đang hiện' }}</td><td><button class="link-btn" type="button" (click)="edit(category)">Sửa</button><button class="link-btn" type="button" style="margin-left:16px" [disabled]="busy()" fmWrite (click)="toggle(category)">{{ category.active === false ? 'Hiện' : 'Ẩn' }}</button></td></tr>
       } @empty { <tr><td colspan="6" class="empty-row">Không tìm thấy danh mục.</td></tr> }
     </tbody></table></div>
     <dialog class="adm-dlg" #dialog aria-labelledby="category-title"><form [formGroup]="form" (ngSubmit)="save()">
@@ -31,7 +32,7 @@ import { norm } from '../core/storage';
         <div class="full"><button class="btn btn-stone btn-sm" type="button" (click)="addSub()">Thêm danh mục con</button></div>
         <p class="err small full" role="status">{{ error() }}</p>
       </div>
-      <div class="acts"><button class="btn btn-stone" type="button" (click)="dialog.close()" [disabled]="busy()">Hủy</button><button class="btn btn-forest" type="submit" [disabled]="busy()">{{ busy() ? 'Đang lưu…' : 'Lưu danh mục' }}</button></div>
+      <div class="acts"><button class="btn btn-stone" type="button" (click)="dialog.close()" [disabled]="busy()">Hủy</button><button fmWrite class="btn btn-forest" type="submit" [disabled]="busy()">{{ busy() ? 'Đang lưu…' : 'Lưu danh mục' }}</button></div>
     </form></dialog>
   `
 })

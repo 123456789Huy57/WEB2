@@ -6,14 +6,15 @@ import { VoucherService } from '../core/voucher.service';
 import { ToastService } from '../core/toast.service';
 import { Voucher } from '../core/models';
 import { VndPipe } from '../shared/vnd.pipe';
+import { WriteGuardDirective } from '../shared/write-guard.directive';
 
 @Component({
   selector: 'fm-admin-vouchers',
-  imports: [ReactiveFormsModule, VndPipe],
+  imports: [ReactiveFormsModule, VndPipe, WriteGuardDirective],
   template: `
     <div class="adm-head">
       <div><h1 class="h2">Voucher</h1><p>Mã tắt thì khách không áp dụng được nữa, kể cả mã đã lưu.</p></div>
-      <button class="btn btn-forest" type="button" (click)="edit(null)">Tạo mã mới</button>
+      <button class="btn btn-forest" type="button" fmWrite (click)="edit(null)">Tạo mã mới</button>
     </div>
     <div class="card"><div class="tbl-wrap" tabindex="0"><table class="tbl">
       <thead><tr><th>Mã</th><th>Nội dung</th><th class="r">Mức giảm</th><th class="r">Đơn tối thiểu</th><th>Hiệu lực</th><th class="r">Đã dùng</th><th>Trạng thái</th><th><span class="sr">Thao tác</span></th></tr></thead>
@@ -27,7 +28,7 @@ import { VndPipe } from '../shared/vnd.pipe';
             <td class="num small">{{ fmt(v.startDate) }} – {{ fmt(v.endDate) }}</td>
             <td class="r num">{{ v.usedCount ?? 0 }}{{ v.usageLimit ? ' / ' + v.usageLimit : '' }}</td>
             <td><span class="pill" [class.on]="v.isActive">{{ v.isActive ? 'Đang chạy' : 'Đã tắt' }}</span></td>
-            <td class="r" style="white-space:nowrap"><button class="link-btn" type="button" (click)="edit(v)">Sửa</button><button class="link-btn" type="button" style="margin-left:12px" (click)="toggle(v)">{{ v.isActive ? 'Tắt' : 'Bật' }}</button></td>
+            <td class="r" style="white-space:nowrap"><button class="link-btn" type="button" (click)="edit(v)">Sửa</button><button class="link-btn" type="button" style="margin-left:12px" fmWrite (click)="toggle(v)">{{ v.isActive ? 'Tắt' : 'Bật' }}</button></td>
           </tr>
         }
       </tbody>
@@ -52,7 +53,7 @@ import { VndPipe } from '../shared/vnd.pipe';
           <label class="check full"><input type="checkbox" formControlName="isActive"> Đang chạy</label>
         </div>
         @if (tried() && formErr()) { <p class="err small">{{ formErr() }}</p> }
-        <div class="acts"><button class="btn btn-stone" type="button" (click)="dlg.close()">Hủy</button><button class="btn btn-forest" type="submit">Lưu</button></div>
+        <div class="acts"><button class="btn btn-stone" type="button" (click)="dlg.close()">Hủy</button><button fmWrite class="btn btn-forest" type="submit">Lưu</button></div>
       </form>
     </dialog>
   `

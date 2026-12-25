@@ -6,10 +6,11 @@ import { ToastService } from '../core/toast.service';
 import { Product } from '../core/models';
 import { norm } from '../core/storage';
 import { ImgFallbackDirective } from '../shared/img-fallback.directive';
+import { WriteGuardDirective } from '../shared/write-guard.directive';
 
 @Component({
   selector: 'fm-admin-inventory',
-  imports: [ImgFallbackDirective],
+  imports: [ImgFallbackDirective, WriteGuardDirective],
   template: `
     <div class="adm-head"><div><h1 class="h2">Tồn kho</h1><p>Sắp theo số lượng còn lại. Đặt hàng tự trừ kho, hủy đơn tự cộng lại.</p></div></div>
     <dl class="stats">
@@ -32,12 +33,12 @@ import { ImgFallbackDirective } from '../shared/img-fallback.directive';
             <td>{{ ps.catName(p.category) }}</td>
             <td class="r num" [class.low]="p.stock <= 10">{{ ps.qty(p.stock) }} {{ ps.unit(p) }}</td>
             <td style="white-space:nowrap">
-              @for (n of [10, 50]; track n) { <button class="btn btn-stone btn-sm" type="button" style="margin-right:6px" (click)="add(p, n)">+{{ n }}</button> }
+              @for (n of [10, 50]; track n) { <button class="btn btn-stone btn-sm" type="button" style="margin-right:6px" fmWrite (click)="add(p, n)">+{{ n }}</button> }
             </td>
             <td>
               <form style="display:flex;gap:6px" (submit)="$event.preventDefault(); setTo(p, $any(inp).value)">
                 <input #inp class="adm-input" type="number" min="0" step="0.5" style="width:96px;height:38px" [value]="p.stock" [attr.aria-label]="'Số tồn mới của ' + ps.shortName(p)">
-                <button class="btn btn-forest btn-sm" type="submit">Lưu</button>
+                <button fmWrite class="btn btn-forest btn-sm" type="submit">Lưu</button>
               </form>
             </td>
           </tr>

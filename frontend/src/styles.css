@@ -471,6 +471,7 @@ a.ph, button.ph { display: block; }
 @media (max-width: 640px) { .order { padding: 20px; } .o-steps li { white-space: nowrap; } .o-steps li:not([aria-current]) { color: transparent; } }
 
 /* Hộp xác nhận */
+.locked { opacity: .45; cursor: not-allowed; }
 .cf-dlg { width: min(440px, calc(100% - 32px)); border: 0; border-radius: var(--r); padding: 28px; box-shadow: var(--shadow-float); background: var(--paper); color: var(--ink); }
 .cf-dlg::backdrop { background: var(--scrim); }
 .cf-dlg[open] { display: flex; flex-direction: column; gap: 12px; animation: dIn .3s var(--ease); }
