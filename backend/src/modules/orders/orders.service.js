@@ -4,13 +4,14 @@ const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { getDatabase, getMongoClient } = require('../../config/database');
 const { HttpError } = require('../../lib/http-error');
 const v = require('../../lib/validation');
-const { TRANSITIONS, CANCEL_REASONS, EXPIRED_REASON, CUSTOMER_CANCEL_STATUSES, PAYMENT_METHODS, ONLINE_METHODS, PAYMENT_TIMEOUT_MINUTES, BANK_TIMEOUT_MINUTES, ORDER_FLOW, quantityStep } = require('../../config/commerce');
+const { TRANSITIONS, CANCEL_REASONS, EXPIRED_REASON, CUSTOMER_CANCEL_STATUSES, MAX_PENDING_COD, PAYMENT_METHODS, ONLINE_METHODS, PAYMENT_TIMEOUT_MINUTES, BANK_TIMEOUT_MINUTES, ORDER_FLOW, quantityStep } = require('../../config/commerce');
 const { checkoutProducts } = require('../catalog/catalog.service');
 const { priceCart, totals, isOnStep } = require('./pricing');
 const cart = require('../cart/cart.service');
 const vouchers = require('../vouchers/vouchers.service');
 const inventory = require('../inventory/inventory.service');
 const { settleOrder } = require('../payments/settle');
+const delivery = require('./delivery');
 
 const orders = () => getDatabase().collection('orders');
 const products = () => getDatabase().collection('products');
@@ -18,7 +19,7 @@ const STATUSES = [...ORDER_FLOW, 'cancelled'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Trường nội bộ: không trả ra API ở bất kỳ đâu (cả một đơn lẫn danh sách).
-const INTERNAL = ['_id', 'idempotencyKey', 'requestHash', 'stockRestored', 'settleSeq', 'paymentExtendedAt'];
+const INTERNAL = ['_id', 'idempotencyKey', 'requestHash', 'stockRestored', 'settleSeq', 'paymentExtendedAt', 'searchText'];
 const HIDE = Object.fromEntries(INTERNAL.map(k => [k, 0]));
 const publicOrder = order => Object.fromEntries(Object.entries(order).filter(([k]) => !INTERNAL.includes(k)));
 /** Bản cho khách: không có ghi chú nội bộ, số hàng trả kho và mã người xử lý. */
@@ -37,24 +38,29 @@ function idempotencyKey(req) {
   return key.toLowerCase();
 }
 
+/** Trường để tìm đơn: mã đơn, tên không dấu, số điện thoại. */
+const searchTextOf = o => v.fold(`${o.orderCode} ${o.customer?.name ?? ''} ${o.customer?.phone ?? ''}`);
+
 function parseOrderBody(body) {
   v.object(body, ['customer', 'paymentMethod', 'voucherCode']);
   const c = v.object(body.customer, ['name', 'phone', 'email', 'address', 'note', 'slot']);
+  // Khung giờ do server kiểm tra theo giờ Việt Nam; lưu kèm ngày giao để admin biết giao hôm nào.
+  const slot = delivery.resolveSlot(c.slot === undefined ? undefined : v.text(c.slot, 'Giờ nhận', 0, 60));
   const customer = {
     name: v.text(c.name, 'Họ tên', 2, 100),
     phone: v.phone(c.phone),
     email: c.email ? v.email(c.email) : '',
     address: v.text(c.address, 'Địa chỉ', 5, 300),
     note: c.note === undefined ? '' : v.text(c.note, 'Ghi chú', 0, 500),
-    // Khung giờ do server kiểm tra theo giờ Việt Nam; lưu kèm ngày giao để admin biết giao hôm nào.
-    slot: require('./delivery').resolveSlot(c.slot === undefined ? undefined : v.text(c.slot, 'Giờ nhận', 0, 60)).label,
+    slot: slot.label,
   };
   if (!PAYMENT_METHODS.includes(body.paymentMethod)) throw new HttpError(400, 'PAYMENT_METHOD_UNSUPPORTED', 'Chỉ hỗ trợ thanh toán khi nhận hàng (COD), VNPay hoặc chuyển khoản QR.');
   if (body.paymentMethod === 'bank' && !require('../../config/env').bank.enabled) throw new HttpError(400, 'PAYMENT_METHOD_UNSUPPORTED', 'Cửa hàng chưa bật chuyển khoản QR.');
-  return { customer, paymentMethod: body.paymentMethod, voucherCode: vouchers.normalizeCode(body.voucherCode) };
+  return { customer, paymentMethod: body.paymentMethod, voucherCode: vouchers.normalizeCode(body.voucherCode), slotStart: delivery.slotStart(slot) };
 }
 
-const hashBody = input => createHash('sha256').update(JSON.stringify(input)).digest('hex');
+// slotStart suy ra từ khung giờ nên không đưa vào: khách gửi lại đúng đơn cũ qua lúc deploy vẫn phải ra cùng một mã băm.
+const hashBody = ({ slotStart, ...input }) => createHash('sha256').update(JSON.stringify(input)).digest('hex');
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function orderCode(now = Date.now()) {
   const day = new Date(now + 7 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
@@ -99,6 +105,13 @@ async function createOrder(req) {
       // Transaction có thể chạy lại sau xung đột ghi: lúc đó yêu cầu song song cùng khóa có thể đã lưu đơn.
       const saved = await orders().findOne({ userId, idempotencyKey: key }, { session });
       if (saved) { replayed = saved; return; }
+      if (input.paymentMethod === 'cod') {
+        // Ghi vào tài khoản trước khi đếm: nhiều đơn đặt cùng lúc phải xếp hàng, nếu không thì bên nào cũng thấy còn chỗ.
+        await getDatabase().collection('users').updateOne({ id: userId }, { $inc: { codSeq: 1 } }, { session });
+        if (await orders().countDocuments({ userId, status: 'pending', paymentMethod: 'cod' }, { session, limit: MAX_PENDING_COD }) >= MAX_PENDING_COD) {
+          throw new HttpError(409, 'COD_LIMIT', `Tài khoản đang có ${MAX_PENDING_COD} đơn tiền mặt chờ xác nhận. Hủy bớt đơn, chờ cửa hàng xác nhận, hoặc chọn cách thanh toán khác.`);
+        }
+      }
       const now = new Date().toISOString();
       const priced = priceCart(items, await checkoutProducts(items.map(i => i.productId), session));
       if (priced.issues.length) throw new HttpError(409, 'CART_INVALID', 'Giỏ có sản phẩm cần sửa trước khi đặt.', priced.issues);
@@ -116,8 +129,9 @@ async function createOrder(req) {
         paymentMethod: input.paymentMethod, paymentStatus: 'unpaid', paidAt: null, status: 'pending',
         ...(ONLINE_METHODS.includes(input.paymentMethod) ? { paymentDueAt: new Date(Date.parse(now) + (input.paymentMethod === 'bank' ? BANK_TIMEOUT_MINUTES : PAYMENT_TIMEOUT_MINUTES) * 60000).toISOString() } : {}),
         history: [{ from: null, to: 'pending', actorId: userId, at: now }],
-        idempotencyKey: key, requestHash: hash, stockRestored: false, createdAt: now, updatedAt: now,
+        slotStart: input.slotStart, idempotencyKey: key, requestHash: hash, stockRestored: false, createdAt: now, updatedAt: now,
       };
+      order.searchText = searchTextOf(order);
       await orders().insertOne(order, { session });
     });
   } catch (error) {
@@ -266,33 +280,70 @@ async function expireUnpaid(now = new Date()) {
   return expired;
 }
 
+// "Cần xử lý": đơn cửa hàng phải làm tiếp ngay. Đơn trả trước mà chưa có tiền thì chưa phải làm gì.
+const TODO = { status: { $in: ['pending', 'confirmed', 'preparing'] }, $or: [{ paymentMethod: 'cod' }, { paymentStatus: 'paid' }] };
+
 function listFilter(query, base) {
-  const filter = { ...base };
-  if (query.status !== undefined) {
-    if (!STATUSES.includes(query.status)) v.bad('Trạng thái lọc không hợp lệ.');
-    filter.status = query.status;
+  const and = [base];
+  if (query.q !== undefined && query.q.trim?.() !== '') {
+    const old = { $regex: v.searchRegex(query.q), $options: 'i' };
+    // Đơn tạo từ bản cũ chưa có searchText: tìm theo cách cũ (phân biệt dấu) cho tới khi chạy npm run backfill:orders.
+    and.push({ $or: [
+      { searchText: { $regex: v.searchRegex(v.fold(query.q)) } },
+      { searchText: { $exists: false }, $or: [{ orderCode: old }, { 'customer.phone': old }, { 'customer.name': old }] },
+    ] });
   }
-  if (query.q !== undefined) {
-    const regex = { $regex: v.searchRegex(query.q), $options: 'i' };
-    filter.$or = [{ orderCode: regex }, { 'customer.phone': regex }, { 'customer.name': regex }];
+  if (query.payment !== undefined) {
+    if (!PAYMENT_METHODS.includes(query.payment)) v.bad('Cách thanh toán lọc không hợp lệ.');
+    and.push({ paymentMethod: query.payment });
   }
-  return filter;
+  if (query.from !== undefined) and.push({ createdAt: { $gte: v.dayStart(query.from, 'Từ ngày').toISOString() } });
+  if (query.to !== undefined) and.push({ createdAt: { $lt: new Date(v.dayStart(query.to, 'Đến ngày').getTime() + 86400000).toISOString() } });
+  return { $and: and };
+}
+
+/** Lọc theo một trạng thái, hoặc status=todo cho nhóm cần xử lý. */
+function statusFilter(status) {
+  if (status === undefined) return null;
+  if (status === 'todo') return TODO;
+  if (!STATUSES.includes(status)) v.bad('Trạng thái lọc không hợp lệ.');
+  return { status };
 }
 
 async function list(query, base = {}) {
   const { page, pageSize } = v.page(query);
-  const filter = listFilter(query, base);
-  const [items, total] = await Promise.all([
-    orders().find(filter, { projection: HIDE }).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),
-    orders().countDocuments(filter),
-  ]);
-  return { items: base.userId ? items.map(customerOrder) : items, page, pageSize, total };
+  const scope = listFilter(query, base), byStatus = statusFilter(query.status);
+  const filter = byStatus ? { $and: [...scope.$and, byStatus] } : scope;
+  // "Cần xử lý" xếp theo giờ phải giao, đơn cũ không có slotStart thì theo giờ đặt. Danh sách khác: mới nhất trước.
+  // Thêm id làm khóa phụ để hai đơn cùng thời điểm không bị lặp hay mất khi sang trang.
+  const sorting = query.status === 'todo'
+    ? [{ $addFields: { dueSort: { $ifNull: ['$slotStart', '$createdAt'] } } }, { $sort: { dueSort: 1, id: 1 } }]
+    : [{ $sort: { createdAt: -1, id: -1 } }];
+  const items = await orders().aggregate([
+    { $match: filter }, ...sorting, { $skip: (page - 1) * pageSize }, { $limit: pageSize },
+    { $project: { ...HIDE, ...(query.status === 'todo' ? { dueSort: 0 } : {}) } },
+  ]).toArray();
+  if (base.userId) return { items: items.map(customerOrder), page, pageSize, total: await orders().countDocuments(filter) };
+  // Đếm riêng từng trạng thái để dùng được index {status, createdAt}: 20.000 đơn hết khoảng 12 ms, gộp bằng $group hết hơn 150 ms.
+  const [todo, ...numbers] = await Promise.all([TODO, ...STATUSES.map(status => ({ status }))].map(f => orders().countDocuments({ $and: [...scope.$and, f] })));
+  const counts = Object.fromEntries(STATUSES.map((s, i) => [s, numbers[i]]));
+  counts.all = Object.values(counts).reduce((a, b) => a + b, 0);
+  counts.todo = todo;
+  return { items: await markMockPayments(items), page, pageSize, total: counts[query.status ?? 'all'], counts };
+}
+
+/** Đơn trả qua cổng giả lập: đánh dấu để admin không nhầm với tiền thật. Đọc từ payments nên đúng cả với đơn cũ. */
+async function markMockPayments(items) {
+  const ids = items.filter(o => o.paymentMethod === 'vnpay').map(o => o.id);
+  if (!ids.length) return items;
+  const mock = new Set(await getDatabase().collection('payments').distinct('orderId', { orderId: { $in: ids }, provider: 'mock' }));
+  return items.map(o => mock.has(o.id) ? { ...o, mockPayment: true } : o);
 }
 
 async function find(id, ownerId) {
   const order = await orders().findOne({ id: v.id(id), ...(ownerId ? { userId: ownerId } : {}) });
   if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-  return ownerId ? customerOrder(order) : publicOrder(order);
+  return ownerId ? customerOrder(order) : (await markMockPayments([publicOrder(order)]))[0];
 }
 
 // Mua lại: thêm các món của đơn cũ vào giỏ theo giá và tồn kho hiện tại; món nào không mua được thì báo lại.
@@ -309,4 +360,4 @@ async function reorder(req, id) {
   return { cart: await cart.view(req), skipped };
 }
 
-module.exports = { createOrder, changeStatus, expireUnpaid, list, find, reorder, orderCode, parseOrderBody, parseCancellation, publicOrder, customerOrder, STATUSES };
+module.exports = { createOrder, changeStatus, expireUnpaid, list, find, reorder, orderCode, parseOrderBody, parseCancellation, searchTextOf, publicOrder, customerOrder, STATUSES };

@@ -37,4 +37,7 @@ function resolveSlot(value, now = new Date()) {
   return hit;
 }
 
-module.exports = { slotsFor, resolveSlot, SLOTS };
+/** Giờ bắt đầu của khung giao, ISO UTC, để trang quản trị xếp đơn theo giờ phải giao. */
+const slotStart = slot => new Date(`${slot.value.slice(0, 16).replace(' ', 'T')}:00+07:00`).toISOString();
+
+module.exports = { slotStart, slotsFor, resolveSlot, SLOTS };

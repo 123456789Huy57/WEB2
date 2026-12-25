@@ -21,7 +21,7 @@ const collections = {
       required: ['id', 'role', 'passwordHash', 'isActive', 'createdAt'],
       properties: {
         id: str, fullName: str, email: str, phone: str, username: str, address: str,
-        role: { enum: ['customer', 'admin'] }, isActive: bool, authVersion: num, passwordHash: str,
+        role: { enum: ['customer', 'admin'] }, isActive: bool, authVersion: num, codSeq: num, passwordHash: str,
         createdAt: str, updatedAt: str,
       },
     },
@@ -73,7 +73,7 @@ const collections = {
         },
         subtotal: money, shippingFee: money, productDiscount: money, shippingDiscount: money, discount: money, total: money,
         voucherCode: strOrNull,
-        amountReceived: money, refundDue: money, settleSeq: num, paymentExtendedAt: str,
+        amountReceived: money, refundDue: money, settleSeq: num, paymentExtendedAt: str, searchText: str, slotStart: str,
         paymentMethod: { enum: ['cod', 'vnpay', 'bank'] }, paymentStatus: { enum: ['unpaid', 'paid', 'refunded'] }, paidAt: strOrNull, paymentDueAt: str,
         status: { enum: ORDER_STATUSES },
         history: {

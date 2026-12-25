@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const users = require('./users.model');
 const v = require('../../lib/validation');
+const { getDatabase } = require('../../config/database');
 const { HttpError } = require('../../lib/http-error');
 function me(req, res) { res.json(req.user); }
 async function updateMe(req, res) {
@@ -36,7 +37,13 @@ async function list(req, res) {
   }
   const { page, pageSize } = v.page(req.query);
   const items = await users.users().find(query, { projection: users.safeProjection }).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray();
-  res.json({ items, page, pageSize, total: await users.users().countDocuments(query) });
+  // Số đơn và tiền đã mua tính trên toàn bộ đơn không bị hủy của từng khách, không phải trên một trang đơn.
+  const bought = await getDatabase().collection('orders').aggregate([
+    { $match: { userId: { $in: items.map(u => u.id) }, status: { $ne: 'cancelled' } } },
+    { $group: { _id: '$userId', n: { $sum: 1 }, spent: { $sum: '$total' } } },
+  ]).toArray();
+  const byUser = new Map(bought.map(b => [b._id, b]));
+  res.json({ items: items.map(u => ({ ...u, orderCount: byUser.get(u.id)?.n ?? 0, spent: byUser.get(u.id)?.spent ?? 0 })), page, pageSize, total: await users.users().countDocuments(query) });
 }
 async function show(req, res) {
   const user = await users.findById(v.id(req.params.id));

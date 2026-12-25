@@ -121,3 +121,116 @@ test('Lượt quét quá hạn đi tiếp khi một đơn gặp lỗi lạ', asy
   assert.equal((await col('orders').findOne({ id: fine.id })).status, 'cancelled');
   await col('orders').deleteOne({ id: broken.id });
 });
+
+test('Danh sách đơn của trang quản trị', async t => {
+  const list = async (query = '') => { const r = await admin.get(`/api/admin/orders?${query}`); assert.equal(r.status, 200, JSON.stringify(r.data)); return r.data; };
+  const template = await col('orders').findOne({ status: 'cancelled' }), k = await app.customer(); // k đặt đơn mới, c đã đủ 10 đơn chờ sau khi thêm đơn cũ
+  /** Đơn tạo từ bản cũ: không có searchText, slotStart. */
+  const old = (n, extra = {}) => {
+    const { searchText, slotStart, cancellation, ...o } = template, id = `ord-cu-${String(n).padStart(3, '0')}`;
+    return { ...o, _id: id, id, orderCode: `FM-20250101-CU${String(n).padStart(6, '0')}`, idempotencyKey: id, status: 'pending', paymentMethod: 'cod', paymentStatus: 'unpaid', customer: { name: `Khách Cũ ${n}`, phone: `08${String(n).padStart(8, '0')}`, address: '1 Đường B', slot: 'Thứ Năm 02/01 · 9:00–11:00' }, createdAt: new Date(Date.UTC(2025, 0, 1, 0, 0, n >> 1)).toISOString(), ...extra };
+  };
+
+  await t.test('150 đơn: đếm đúng, tìm được đơn cũ nhất, qua hết các trang không lặp không sót', async () => {
+    await col('orders').insertMany(Array.from({ length: 150 }, (_, i) => old(i)));
+    const first = await list('pageSize=20'), total = await col('orders').countDocuments();
+    assert.deepEqual([first.items.length, first.total, first.counts.all], [20, total, total]);
+    assert.equal(first.counts.pending, await col('orders').countDocuments({ status: 'pending' }));
+    assert.equal((await list('q=FM-20250101-CU000000')).items.length, 1);
+    for (const status of ['', '&status=todo']) {
+      const all = (await col('orders').find(status ? { status: { $in: ['pending', 'confirmed', 'preparing'] }, $or: [{ paymentMethod: 'cod' }, { paymentStatus: 'paid' }] } : {}).toArray()).map(o => o.id);
+      const seen = [], pages = Math.ceil((await list(`pageSize=20${status}`)).total / 20);
+      for (let p = 1; p <= pages; p++) {
+        seen.push(...(await list(`pageSize=20&page=${p}${status}`)).items.map(o => o.id));
+        if (p === 2) await placeOrder(k, { 'p-hop': 1 }); // có đơn mới chen vào lúc đang xem
+      }
+      assert.deepEqual(all.filter(id => !seen.includes(id)), [], 'không sót đơn nào');
+      if (status) assert.equal(new Set(seen).size, seen.length, 'xếp theo giờ giao: đơn mới nằm cuối nên không đẩy đơn sang trang sau');
+    }
+    assert.equal((await list('pageSize=100')).items.length, 100, 'giao diện bản cũ vẫn gọi 100 đơn một lần');
+  });
+
+  await t.test('tìm không dấu với đơn mới; đơn cũ tìm theo cách cũ; ký tự lạ không làm hỏng', async () => {
+    const o = await app.placeOrder(k, { 'p-hop': 1 }, { customer: { ...app.info, name: 'Đặng Thị Ánh' } });
+    for (const q of ['dang thi anh', 'ĐẶNG THỊ', o.orderCode.toLowerCase(), '0900000001']) assert.ok((await list(`q=${encodeURIComponent(q)}`)).items.some(x => x.id === o.id), q);
+    assert.equal((await list(`q=${encodeURIComponent('Khách Cũ 77')}`)).items.length, 1);
+    assert.equal((await list(`q=${encodeURIComponent('.*')}`)).items.length, 0);
+    assert.ok(!JSON.stringify([await list(), (await admin.get(`/api/admin/orders/${o.id}`)).data, (await k.get('/api/users/me/orders')).data]).includes('searchText'));
+  });
+
+  await t.test('cần xử lý: bỏ đơn trả trước chưa có tiền, xếp theo giờ giao, đơn thiếu giờ giao không chen lên đầu', async () => {
+    const wait = await placeOrder(c, { 'p-hop': 1 }, { paymentMethod: 'bank' });
+    const soon = '2024-12-31T23:59:00.000Z';
+    await col('orders').insertOne(old(900, { slotStart: soon, createdAt: '2026-12-25T00:00:00.000Z' }));
+    const todo = await list('status=todo&pageSize=100');
+    assert.equal(todo.items[0].id, 'ord-cu-900');
+    assert.ok(!todo.items.some(o => o.id === wait.id));
+    assert.ok(todo.items.every(o => ['pending', 'confirmed', 'preparing'].includes(o.status) && o.dueSort === undefined));
+    assert.equal(todo.counts.todo, todo.total);
+    assert.equal((await list('payment=bank')).items[0].id, wait.id);
+    assert.equal((await admin.get('/api/admin/orders?status=lost')).status, 400);
+    assert.equal((await admin.get('/api/admin/orders?from=hom-nay')).status, 400);
+    assert.equal((await list('from=2025-01-01&to=2025-01-01')).total, 150);
+  });
+
+  await t.test('script thêm trường tìm kiếm: mặc định chỉ xem, có đơn mới chen vào vẫn đúng, chạy lại không đổi thêm', async () => {
+    const { run } = require('../scripts/backfill-order-search'), quiet = { log: () => {} };
+    const missing = await col('orders').countDocuments({ searchText: { $exists: false } });
+    assert.deepEqual(await run(quiet), { found: missing, changed: 0 });
+    const [done] = await Promise.all([run({ ...quiet, apply: true }), placeOrder(c, { 'p-hop': 1 }, { paymentMethod: 'bank' })]);
+    assert.equal(done.changed, missing);
+    assert.deepEqual(await run({ ...quiet, apply: true }), { found: 0, changed: 0 });
+    assert.equal((await list('q=khach%20cu%2077')).items.length, 1);
+    assert.equal((await col('orders').findOne({ id: 'ord-cu-001' })).slotStart, '2025-01-02T02:00:00.000Z');
+  });
+
+  await t.test('số đơn và tiền đã mua của khách tính trên mọi đơn', async () => {
+    const { items } = (await admin.get('/api/admin/users?pageSize=100')).data;
+    const me = items.find(u => u.id === template.userId), mine = await col('orders').find({ userId: template.userId, status: { $ne: 'cancelled' } }).toArray();
+    assert.ok(mine.length > 100);
+    assert.deepEqual([me.orderCount, me.spent], [mine.length, mine.reduce((s, o) => s + o.total, 0)]);
+    assert.equal(me.codSeq, undefined);
+  });
+});
+
+test('Đơn tiền mặt chờ xác nhận', async t => {
+  await t.test('15 đơn đặt cùng lúc từ nhiều thiết bị: đúng 10 đơn qua, trả trước không bị tính', async () => {
+    const k = await app.customer();
+    const devices = await Promise.all(Array.from({ length: 15 }, () => app.login(k.email, 'password123')));
+    await Promise.all(devices.map(d => d.post('/api/cart/items', { productId: 'p-kg', quantity: 0.5 })));
+    const r = await Promise.all(devices.map(d => app.checkout(d)));
+    const ok = r.filter(x => x.status === 201);
+    assert.equal(ok.length, 10, JSON.stringify(r.map(x => x.data?.error?.code ?? 'ok')));
+    assert.ok(r.filter(x => x.status !== 201).every(x => x.data.error.code === 'COD_LIMIT'));
+    const [free] = devices;
+    await free.post('/api/cart/items', { productId: 'p-kg', quantity: 0.5 });
+    assert.equal((await app.checkout(free, { paymentMethod: 'bank' })).status, 201);
+    await k.post(`/api/users/me/orders/${ok[0].data.id}/cancel`, {});
+    await free.post('/api/cart/items', { productId: 'p-kg', quantity: 0.5 });
+    assert.equal((await app.checkout(free)).status, 201, 'hủy một đơn thì đặt lại được');
+  });
+  await t.test('gửi lại đơn cũ bằng cùng khóa khi đã đủ 10 đơn vẫn nhận lại đơn đó', async () => {
+    const k = await app.customer(), key = require('node:crypto').randomUUID();
+    await k.post('/api/cart/items', { productId: 'p-hop', quantity: 1 });
+    const first = await app.checkout(k, {}, key);
+    for (let i = 0; i < 9; i++) await placeOrder(k, { 'p-hop': 1 });
+    const again = await app.checkout(k, {}, key);
+    assert.deepEqual([again.status, again.data.id], [200, first.data.id]);
+  });
+});
+
+test('Đơn gửi lại qua lúc deploy: mã băm nội dung giống bản cũ, không tính slotStart', async () => {
+  const k = await app.customer(), slot = (await k.get('/api/delivery-slots')).data.at(-1);
+  const o = await placeOrder(k, { 'p-hop': 1 }, { customer: { ...app.info, slot: slot.value } });
+  const saved = await col('orders').findOne({ id: o.id });
+  const asOldVersion = { customer: { name: app.info.name, phone: app.info.phone, email: '', address: app.info.address, note: '', slot: slot.label }, paymentMethod: 'cod', voucherCode: null };
+  assert.equal(saved.requestHash, require('node:crypto').createHash('sha256').update(JSON.stringify(asOldVersion)).digest('hex'));
+  assert.equal(saved.slotStart, new Date(`${slot.date}T${slot.value.slice(11, 16)}:00+07:00`).toISOString());
+});
+
+test('Đơn trả qua cổng giả lập được đánh dấu ở trang quản trị', async () => {
+  const o = await placeOrder(c, { 'p-hop': 1 }, { paymentMethod: 'vnpay' });
+  await c.post(`/api/users/me/orders/${o.id}/payments`);
+  assert.equal((await admin.get(`/api/admin/orders/${o.id}`)).data.mockPayment, true);
+  assert.equal((await admin.get(`/api/admin/orders?q=${o.orderCode}`)).data.items[0].mockPayment, true);
+});

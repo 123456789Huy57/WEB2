@@ -26,6 +26,7 @@
     "mail:inbox": "node scripts/mail-inbox.js",
     "db:sync": "node scripts/sync-content.js",
     "migrate:payments": "node scripts/migrate-partial-payments.js",
+    "backfill:orders": "node scripts/backfill-order-search.js",
     "check:hidden": "node scripts/check-hidden.js"
   },
   "dependencies": {

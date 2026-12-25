@@ -47,11 +47,21 @@ function slug(value) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(result)) bad('Slug chỉ gồm chữ thường, số và dấu gạch ngang.');
   return result;
 }
+/** Bỏ dấu, chữ thường: "Khách Ánh" -> "khach anh". Dùng cho trường tìm kiếm. */
+function fold(value) {
+  return String(value ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
+}
 function slugify(value) {
   return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 function searchRegex(value) {
   return text(value, 'Từ khóa', 0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+/** Ngày dạng YYYY-MM-DD theo giờ Việt Nam, đổi ra mốc ISO UTC đầu ngày. */
+function dayStart(value, name) {
+  const at = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(`${value}T00:00:00+07:00`) : NaN;
+  if (Number.isNaN(at)) bad(`${name} phải dạng YYYY-MM-DD.`);
+  return new Date(at);
 }
 function page(query) {
   const parse = (value, fallback, max) => {
@@ -63,4 +73,4 @@ function page(query) {
   };
   return { page: parse(query.page, 1, 1000000), pageSize: parse(query.pageSize, 20, 100) };
 }
-module.exports = { object, text, number, boolean, email, phone, password, strings, id, slug, slugify, searchRegex, page, bad };
+module.exports = { object, text, number, boolean, email, phone, password, strings, id, slug, slugify, fold, searchRegex, dayStart, page, bad };

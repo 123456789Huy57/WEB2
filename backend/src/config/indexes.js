@@ -17,6 +17,7 @@ async function ensureIndexes() {
     db.collection('orders').createIndex({ userId: 1, createdAt: -1 }),
     db.collection('orders').createIndex({ status: 1, createdAt: -1 }),
     db.collection('orders').createIndex({ createdAt: -1 }),
+    db.collection('orders').createIndex({ createdAt: -1, id: -1 }), // danh sách của admin: cùng thời điểm thì xếp theo id để sang trang không lặp
     db.collection('orders').createIndex({ paymentMethod: 1, paymentStatus: 1, status: 1, paymentDueAt: 1 }), // quét đơn VNPay quá hạn
     db.collection('orders').createIndex({ 'items.productId': 1, status: 1 }), // chặn đổi đơn vị khi còn đơn mở
     db.collection('payments').createIndex({ status: 1, updatedAt: -1 }),

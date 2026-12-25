@@ -10,6 +10,8 @@ const TRANSITIONS = Object.freeze({ pending: ['confirmed', 'cancelled'], confirm
 const CANCEL_REASONS = ['khach_doi_y', 'khong_lien_lac', 'khach_tu_choi', 'sai_dia_chi', 'het_hang', 'khac'];
 const EXPIRED_REASON = 'qua_han'; // chỉ hệ thống ghi
 const CUSTOMER_CANCEL_STATUSES = ['pending', 'confirmed'];
+// Đơn tiền mặt giữ hàng tới 48 giờ mà chưa thu đồng nào. Mức 10 vì tài khoản khách dùng thử được nhiều người dùng chung.
+const MAX_PENDING_COD = 10;
 const PAYMENT_METHODS = ['cod', 'vnpay', 'bank'];
 const ONLINE_METHODS = ['vnpay', 'bank']; // trả trước: giữ hàng có hạn, chưa trả thì chưa xử lý đơn
 const BANK_TIMEOUT_MINUTES = 30; // chuyển khoản cần thêm thời gian mở app ngân hàng
@@ -18,4 +20,4 @@ const PAYMENT_TIMEOUT_MINUTES = 15; // đơn VNPay giữ hàng tối đa chừng
 const shippingFee = subtotal => subtotal === 0 || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
 const salePrice = p => p.sale_price > 0 && p.sale_price < p.price ? p.sale_price : p.price;
 const quantityStep = p => p.unit.toLowerCase() === 'kg' ? 0.5 : 1;
-module.exports = { SHIPPING_FEE, FREE_SHIPPING_FROM, ORDER_FLOW, TRANSITIONS, CANCEL_REASONS, EXPIRED_REASON, CUSTOMER_CANCEL_STATUSES, PAYMENT_METHODS, ONLINE_METHODS, PAYMENT_TIMEOUT_MINUTES, BANK_TIMEOUT_MINUTES, PARTIAL_EXTEND_MINUTES, shippingFee, salePrice, quantityStep };
+module.exports = { SHIPPING_FEE, FREE_SHIPPING_FROM, ORDER_FLOW, TRANSITIONS, CANCEL_REASONS, EXPIRED_REASON, CUSTOMER_CANCEL_STATUSES, MAX_PENDING_COD, PAYMENT_METHODS, ONLINE_METHODS, PAYMENT_TIMEOUT_MINUTES, BANK_TIMEOUT_MINUTES, PARTIAL_EXTEND_MINUTES, shippingFee, salePrice, quantityStep };
