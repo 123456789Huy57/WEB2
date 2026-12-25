@@ -1,6 +1,4 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { apiMessage } from '../core/auth.service';
 import { DataService } from '../core/data.service';
 import { ProductService } from '../core/product.service';
@@ -10,9 +8,7 @@ import { norm } from '../core/storage';
 import { ImgFallbackDirective } from '../shared/img-fallback.directive';
 import { WriteGuardDirective } from '../shared/write-guard.directive';
 import { StockHistory } from './stock-history';
-
-interface Gap { id: string; name: string; stock: number; ledger: number; }
-interface StockCheck { products: number; matched: number; notOpened: Gap[]; mismatched: Gap[]; }
+import { StockCheck, StockGap, StockService } from './stock.service';
 
 @Component({
   selector: 'fm-admin-inventory',
@@ -80,14 +76,14 @@ export class AdminInventory {
     return this.ps.all().filter(p => (!k || norm(p.name).includes(k)) && (!this.onlyLow() || p.stock <= 10)).sort((a, b) => a.stock - b.stock);
   });
   protected check = signal<StockCheck | null>(null);
-  private http = inject(HttpClient);
+  private stock = inject(StockService);
   constructor() { void this.loadCheck(); }
   /** So tồn với sổ là phần thêm; không tải được thì trang vẫn dùng bình thường */
   protected async loadCheck(): Promise<void> {
-    try { this.check.set(await firstValueFrom(this.http.get<StockCheck>('/api/admin/inventory/check'))); } catch { this.check.set(null); }
+    try { this.check.set(await this.stock.check()); } catch { this.check.set(null); }
   }
   protected notOpened(id: string): boolean { return !!this.check()?.notOpened.some(p => p.id === id); }
-  protected names(list: Gap[]): string { return list.slice(0, 3).map(p => p.name).join(', ') + (list.length > 3 ? ` và ${list.length - 3} món khác` : ''); }
+  protected names(list: StockGap[]): string { return list.slice(0, 3).map(p => p.name).join(', ') + (list.length > 3 ? ` và ${list.length - 3} món khác` : ''); }
   protected async add(p: Product, n: number): Promise<void> { await this.adjust(p, n, 'nhap_hang'); }
   /** "Đặt lại số tồn": quy về một lần tăng/giảm so với số đang thấy (server không cho đặt số tuyệt đối). */
   protected async setTo(p: Product, v: string): Promise<void> {

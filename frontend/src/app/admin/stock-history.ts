@@ -1,16 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { apiMessage } from '../core/auth.service';
 import { DataService } from '../core/data.service';
 import { AdjustReason, Product } from '../core/models';
 import { ProductService } from '../core/product.service';
 import { ToastService } from '../core/toast.service';
 import { WriteGuardDirective } from '../shared/write-guard.directive';
-
-interface Movement { id: string; type: 'order' | 'cancel' | 'adjustment' | 'opening'; reasonCode: AdjustReason | null; reason: string; quantityDelta: number; stockAfter: number; orderCode: string | null; actor: string; createdAt: string; }
-interface MovementPage { items: Movement[]; total: number; page: number; pageSize: number; ledger: number; product: { stock: number }; }
+import { Movement, MovementPage, StockService } from './stock.service';
 
 const REASON: Record<AdjustReason, string> = { nhap_hang: 'Nhập hàng', hong: 'Hàng hỏng', mat: 'Mất, thiếu', kiem_ke: 'Kiểm kê', khac: 'Lý do khác' };
 
@@ -82,7 +78,7 @@ export class StockHistory {
   /** Vừa ghi xong một thay đổi */
   readonly changed = output<void>();
   protected ps = inject(ProductService);
-  private http = inject(HttpClient);
+  private stock = inject(StockService);
   private store = inject(DataService);
   private toast = inject(ToastService);
   private dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
@@ -115,7 +111,7 @@ export class StockHistory {
     if (!id) return;
     this.loading.set(true); this.error.set('');
     try {
-      const next = await firstValueFrom(this.http.get<MovementPage>(`/api/admin/inventory/${id}/movements`, { params: { page, pageSize: 20 } }));
+      const next = await this.stock.movements(id, page);
       if (this.product()?.id !== id) return; // đã mở sản phẩm khác trong lúc chờ
       const seen = new Set(next.items.map(m => m.id));
       this.data.set(page === 1 ? next : { ...next, items: [...(this.data()?.items ?? []).filter(m => !seen.has(m.id)), ...next.items] });
@@ -129,8 +125,8 @@ export class StockHistory {
     if (!this.valid()) { this.dlg().nativeElement.querySelector<HTMLElement>('#sh-n')?.focus(); return; }
     this.busy.set(true);
     try {
-      const n = Number(this.amount()), stock = await this.store.adjustStock(p.id, this.why() === 'nhap_hang' ? n : -n, this.note().trim(), this.why());
-      this.toast.show(`${this.ps.shortName(p)}: còn ${this.ps.qty(stock)} ${this.ps.unit(p)}`);
+      const n = Number(this.amount()), left = await this.store.adjustStock(p.id, this.why() === 'nhap_hang' ? n : -n, this.note().trim(), this.why());
+      this.toast.show(`${this.ps.shortName(p)}: còn ${this.ps.qty(left)} ${this.ps.unit(p)}`);
       this.reset(); this.changed.emit();
       await this.load(1);
     } catch (error) { this.toast.show(apiMessage(error)); }
