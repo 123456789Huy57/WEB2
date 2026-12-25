@@ -11,7 +11,7 @@ async function cancel(req, res) {
   res.json(await service.changeStatus({ orderId: v.id(req.params.id), to: 'cancelled', actor: req.user.id, ownerId: req.user.id, cancellation: service.parseCancellation(req.body) }));
 }
 const reorder = async (req, res) => res.json(await service.reorder(req, req.params.id));
-const adminList = async (req, res) => res.json(await service.list(req.query));
+const adminList = async (req, res) => res.json(await service.list(req.query, {}, { hidePhone: req.demoAdmin }));
 const adminShow = async (req, res) => res.json(await service.find(req.params.id));
 async function adminStatus(req, res) {
   const body = v.object(req.body, ['status', 'expectedStatus', 'cancellation']);

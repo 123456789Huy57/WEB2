@@ -55,6 +55,7 @@ function createApp() {
   }
   app.use('/api', require('./middleware/audit').audit);
   app.use('/api', require('./middleware/csrf').requireCsrf);
+  app.use('/api', require('./middleware/demo-readonly').demoReadonly); // trước mọi route: tài khoản quản trị demo chỉ xem
   app.use('/api', require('./modules/auth/auth.routes'));
   app.use('/api', require('./modules/users/users.routes'));
   app.use('/api', require('./modules/catalog/uploads.routes').router);

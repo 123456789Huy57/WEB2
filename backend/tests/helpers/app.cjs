@@ -16,6 +16,7 @@ const { applyValidators } = require('../../scripts/db-setup');
 const { createApp } = require('../../src/app');
 
 let server, base, phone = 0;
+let application;
 const col = name => db.getDatabase().collection(name);
 
 class Client {
@@ -45,7 +46,8 @@ async function start() {
   const now = new Date().toISOString();
   await col('categories').insertOne({ _id: 'c-test', id: 'c-test', name: 'Thử', slug: 'thu', subcategories: [], active: true });
   await col('users').insertOne({ _id: 'u-admin', id: 'u-admin', fullName: 'Quản trị', email: 'admin@example.com', phone: '0911111111', passwordHash: await bcrypt.hash('adminpass123', 4), address: '', role: 'admin', isActive: true, authVersion: 0, createdAt: now, updatedAt: now });
-  server = createApp().listen(0, '127.0.0.1');
+  application = createApp();
+  server = application.listen(0, '127.0.0.1');
   await once(server, 'listening');
   base = `http://127.0.0.1:${server.address().port}`;
 }
@@ -92,4 +94,4 @@ async function advance(who, o, to) {
 }
 const url = path => base + path;
 
-module.exports = { start, stop, col, db, Client, addProduct, customer, login, admin, info, checkout, placeOrder, step, advance, url };
+module.exports = { get application() { return application; }, start, stop, col, db, Client, addProduct, customer, login, admin, info, checkout, placeOrder, step, advance, url };

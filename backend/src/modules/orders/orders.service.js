@@ -283,12 +283,14 @@ async function expireUnpaid(now = new Date()) {
 // "Cần xử lý": đơn cửa hàng phải làm tiếp ngay. Đơn trả trước mà chưa có tiền thì chưa phải làm gì.
 const TODO = { status: { $in: ['pending', 'confirmed', 'preparing'] }, $or: [{ paymentMethod: 'cod' }, { paymentStatus: 'paid' }] };
 
-function listFilter(query, base) {
+function listFilter(query, base, { hidePhone = false } = {}) {
   const and = [base];
   if (query.q !== undefined && query.q.trim?.() !== '') {
     const old = { $regex: v.searchRegex(query.q), $options: 'i' };
     // Đơn tạo từ bản cũ chưa có searchText: tìm theo cách cũ (phân biệt dấu) cho tới khi chạy npm run backfill:orders.
-    and.push({ $or: [
+    // Tài khoản demo thấy số điện thoại đã che: không cho tìm theo số, nếu không gõ dần từng số là dò ra.
+    if (hidePhone) and.push({ $or: [{ orderCode: old }, { 'customer.name': old }] });
+    else and.push({ $or: [
       { searchText: { $regex: v.searchRegex(v.fold(query.q)) } },
       { searchText: { $exists: false }, $or: [{ orderCode: old }, { 'customer.phone': old }, { 'customer.name': old }] },
     ] });
@@ -310,9 +312,9 @@ function statusFilter(status) {
   return { status };
 }
 
-async function list(query, base = {}) {
+async function list(query, base = {}, options) {
   const { page, pageSize } = v.page(query);
-  const scope = listFilter(query, base), byStatus = statusFilter(query.status);
+  const scope = listFilter(query, base, options), byStatus = statusFilter(query.status);
   const filter = byStatus ? { $and: [...scope.$and, byStatus] } : scope;
   // "Cần xử lý" xếp theo giờ phải giao, đơn cũ không có slotStart thì theo giờ đặt. Danh sách khác: mới nhất trước.
   // Thêm id làm khóa phụ để hai đơn cùng thời điểm không bị lặp hay mất khi sang trang.

@@ -7,6 +7,9 @@ const { HttpError } = require('../../lib/http-error');
 const { currentUser } = require('../../middleware/auth');
 const { csrfToken } = require('../../middleware/csrf');
 const env = require('../../config/env');
+const { isDemoAdmin } = require('../../config/demo');
+/** Tài khoản trả cho giao diện; readOnly để khóa sẵn các nút ghi. Việc chặn thật nằm ở middleware demo-readonly. */
+const sessionUser = user => ({ ...users.publicUser(user), ...(isDemoAdmin(user) ? { readOnly: true } : {}) });
 const save = req => promisify(req.session.save).call(req.session);
 const dummyHash = bcrypt.hash('freshmart-dummy-password', 12);
 
@@ -14,7 +17,7 @@ async function session(req, res) {
   const user = await currentUser(req);
   const token = csrfToken(req);
   await save(req);
-  res.json({ user: user ? users.publicUser(user) : null, csrfToken: token });
+  res.json({ user: user ? sessionUser(user) : null, csrfToken: token });
 }
 async function beginSession(req, user, rememberMe = false) {
   // Preserve a guest's cart, but never carry another account's cart into a login.
@@ -26,7 +29,8 @@ async function beginSession(req, user, rememberMe = false) {
   req.session.cookie.maxAge = rememberMe ? 7 * 24 * 60 * 60 * 1000 : env.sessionMaxAge;
   const token = csrfToken(req);
   await save(req);
-  return { user: users.publicUser(user), csrfToken: token };
+  req.demoAdmin = isDemoAdmin(user); // phiên vừa mở cho tài khoản này
+  return { user: sessionUser(user), csrfToken: token };
 }
 async function register(req, res) {
   const body = v.object(req.body, ['fullName', 'email', 'phone', 'password']);

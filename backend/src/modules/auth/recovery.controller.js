@@ -6,6 +6,8 @@ const v = require('../../lib/validation');
 const { HttpError } = require('../../lib/http-error');
 const mail = require('./mail.service');
 const env = require('../../config/env');
+const { isDemoAdmin } = require('../../config/demo');
+const { readonlyError } = require('../../middleware/demo-readonly');
 const hashToken = token => createHash('sha256').update(token).digest('hex');
 
 async function forgotPassword(req, res) {
@@ -13,7 +15,7 @@ async function forgotPassword(req, res) {
   const email = v.email(body.email);
   const delivery = mail.deliveryMode();
   const user = await users.findByEmail(email);
-  if (user && user.isActive !== false) {
+  if (user && user.isActive !== false && !isDemoAdmin(user)) { // tài khoản demo dùng chung: không cho đổi mật khẩu
     const token = randomBytes(32).toString('hex');
     const tokenHash = hashToken(token);
     await users.users().updateOne({ id: user.id, isActive: { $ne: false } }, { $set: { resetTokenHash: tokenHash, resetExpiresAt: new Date(Date.now() + 20 * 60 * 1000) } });
@@ -32,7 +34,9 @@ async function resetPassword(req, res) {
   const password = v.password(body.newPassword);
   const tokenHash = hashToken(body.token);
   const filter = { resetTokenHash: tokenHash, resetExpiresAt: { $gt: new Date() }, isActive: { $ne: false } };
-  if (!(await users.users().findOne(filter))) throw new HttpError(400, 'RESET_TOKEN_INVALID', 'Liên kết khôi phục không hợp lệ hoặc đã hết hạn.');
+  const owner = await users.users().findOne(filter);
+  if (isDemoAdmin(owner)) throw readonlyError();
+  if (!owner) throw new HttpError(400, 'RESET_TOKEN_INVALID', 'Liên kết khôi phục không hợp lệ hoặc đã hết hạn.');
   const passwordHash = await bcrypt.hash(password, 12);
   // Atomic, single-use consume: concurrent requests cannot both change the password.
   const user = await users.users().findOneAndUpdate({ ...filter, resetExpiresAt: { $gt: new Date() } }, {

@@ -1,7 +1,10 @@
 const { HttpError } = require('../lib/http-error');
 const users = require('../modules/users/users.model');
+const { isDemoAdmin } = require('../config/demo');
+/** Tài khoản của phiên hiện tại. Nhớ trong request để chỗ gọi sau không phải đọc lại database. */
 async function currentUser(req) {
   if (!req.session.userId) return null;
+  if (req.cachedUser?.id === req.session.userId) return req.cachedUser;
   const user = await users.findById(req.session.userId);
   if (!user || user.isActive === false || (user.authVersion || 0) !== (req.session.authVersion || 0)) {
     delete req.session.userId;
@@ -9,6 +12,8 @@ async function currentUser(req) {
     delete req.session.cart;
     return null;
   }
+  req.cachedUser = user;
+  req.demoAdmin = isDemoAdmin(user);
   return user;
 }
 async function requireAuth(req, res, next) {

@@ -33,7 +33,7 @@ async function list(req, res) {
   const query = {};
   if (req.query.q !== undefined) {
     const regex = { $regex: v.searchRegex(req.query.q), $options: 'i' };
-    query.$or = [{ fullName: regex }, { email: regex }, { phone: regex }];
+    query.$or = req.demoAdmin ? [{ fullName: regex }] : [{ fullName: regex }, { email: regex }, { phone: regex }]; // demo thấy email, số đã che thì không tìm theo chúng được
   }
   const { page, pageSize } = v.page(req.query);
   const items = await users.users().find(query, { projection: users.safeProjection }).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray();
