@@ -2,9 +2,12 @@ name: Test
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v5
@@ -12,8 +15,34 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
       - run: npm ci
       - run: npm test
+  # Test tích hợp gọi API thật trên một MongoDB tạm trong máy CI, không dùng chuỗi kết nối hay secret nào.
+  # Đặt đơn dùng transaction nên MongoDB phải là replica set. "services" của GitHub không nhận tham số --replSet, vì vậy chạy docker run.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: backend } }
+    env:
+      MONGODB_TEST_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - name: Bật MongoDB 8.0 (replica set một máy)
+        run: |
+          docker run -d --name mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval 'try { rs.status().ok } catch (e) { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] }).ok }' >/dev/null 2>&1 || true
+            if [ "$(docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' 2>/dev/null)" = "true" ]; then echo "MongoDB sẵn sàng sau $i lần thử"; exit 0; fi
+            sleep 1
+          done
+          docker logs --tail 50 mongo
+          exit 1
+      - run: npm ci
+      - run: npm run test:integration
+      - run: npm run test:b
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@v5

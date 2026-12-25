@@ -7,7 +7,7 @@ const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 require('dotenv').config({ quiet: true });
 process.env.NODE_ENV = 'test';
-process.env.MONGODB_URI = process.env.MONGODB_TEST_URI || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017';
+process.env.MONGODB_URI = require('./helpers/mongo-uri.cjs').testUri(process.env.MONGODB_URI);
 process.env.MONGODB_DB = `fm_test_b_${Date.now().toString(36)}`; // Atlas giới hạn tên DB 38 ký tự
 process.env.SESSION_SECRET = 'freshmart-integration-test-only-secret';
 process.env.PAYMENT_PROVIDER = 'mock'; // test luôn dùng cổng giả lập, kể cả khi .env đã có mã VNPay
