@@ -5,11 +5,12 @@ import { ProductService } from '../../core/product.service';
 import { AuthService } from '../../core/auth.service';
 import { OrderService } from '../../core/order.service';
 import { Product } from '../../core/models';
+import { SortKey, defaultSort, viewProducts } from '../../core/catalog-view';
+import { knownWords, matchingAisle } from '../../core/search';
 import { ProductCard } from '../../shared/product-card';
 
-type SortKey = 'pop' | 'new' | 'asc' | 'desc' | 'off';
 /** Nhớ số sản phẩm đã mở và bộ lọc của từng danh sách, để bấm "quay lại" từ trang sản phẩm thì về đúng chỗ đang xem. */
-type ViewState = { limit: number; price: string; sale: boolean; inStock: boolean; sort: SortKey };
+type ViewState = { limit: number; price: string; sale: boolean; inStock: boolean; sort: SortKey | null };
 const remembered = new Map<string, ViewState>();
 
 
@@ -65,7 +66,9 @@ export class Catalog {
   protected price = signal('');
   protected sale = signal(false);
   protected inStock = signal(true);
-  protected sort = signal<SortKey>('pop');
+  /** null: chưa chọn, dùng cách sắp mặc định (có từ khóa thì theo độ khớp) */
+  protected picked = signal<SortKey | null>(null);
+  protected sort = computed<SortKey>(() => { const s = this.picked(); return !s || (s === 'rel' && !this.q()) ? defaultSort(this.mua() ? undefined : this.q()) : s; });
   protected limit = signal(12);
   protected filtersOpen = signal(false);
   protected priceRanges = [
@@ -80,24 +83,16 @@ export class Catalog {
   protected subName = computed(() => this.cat()?.subcategories.find(s => s.id === this.sub())?.name ?? '');
   protected desc = computed(() => this.mua() ? 'Món bạn mua nhiều lần đứng trước. Giá và tồn kho là của hôm nay.' : this.cat()?.description ?? (this.q() ? `Tìm trong ${this.ps.all().length} sản phẩm theo tên, quầy và thương hiệu.` : `${this.ps.all().length} sản phẩm tươi và khô, giao trong 1–2 giờ ở nội thành TP.HCM.`));
 
-  protected results = computed(() => {
-    let r: Product[] = this.mua() ? [...this.bought()] : this.q() ? this.ps.search(this.q()!) : [...this.ps.all()];
-    const c = this.cat()?.id;
-    if (c) r = r.filter(p => p.category === c);
-    if (this.sub()) r = r.filter(p => p.subcategory === this.sub());
-    if (this.price()) { const [a, b] = this.price().split('-').map(Number); r = r.filter(p => { const x = this.ps.price(p); return x >= a && x < b; }); }
-    if (this.sale()) r = r.filter(p => this.ps.off(p) > 0);
-    if (this.inStock()) r = r.filter(p => p.stock > 0);
-    const by: Record<SortKey, (a: Product, b: Product) => number> = {
-      pop: (a, b) => b.sold_count - a.sold_count,
-      new: (a, b) => b.id.localeCompare(a.id),
-      asc: (a, b) => this.ps.price(a) - this.ps.price(b),
-      desc: (a, b) => this.ps.price(b) - this.ps.price(a),
-      off: (a, b) => this.ps.off(b) - this.ps.off(a)
-    };
-    if (this.mua() && this.sort() === 'pop') return r; // đã xếp theo số lần mua
-    return r.sort(by[this.sort()]);
-  });
+  private view = computed(() => viewProducts(this.ps.all(), {
+    q: this.q(), category: this.cat()?.id, sub: this.sub() || undefined, price: this.price(), sale: this.sale(), inStock: this.inStock(), sort: this.sort()
+  }, this.mua() ? this.bought() : undefined));
+  protected results = computed<Product[]>(() => this.view().items);
+  /** Đã sửa lỗi gõ hoặc dùng tên gọi khác: ghi rõ đang hiện kết quả cho từ nào */
+  protected shownFor = computed(() => this.mua() ? undefined : this.view().shownFor);
+  /** Câu tìm trùng tên một quầy: mời sang quầy đó để có đủ bộ lọc */
+  protected aisle = computed(() => this.q() && !this.cat() && !this.mua() ? matchingAisle(this.ps.categories(), this.q()!) : null);
+  /** Không ra món nào: những từ trong câu mà cửa hàng có bán */
+  protected tryWords = computed(() => this.q() && !this.results().length ? knownWords(this.ps.all(), this.q()!) : []);
   protected shown = computed(() => this.results().slice(0, this.limit()));
   protected active = computed(() => {
     const f: { key: string; label: string }[] = [];
@@ -128,12 +123,12 @@ export class Catalog {
     effect(() => {
       const saved = remembered.get(key());
       untracked(() => {
-        if (restoring && saved) { this.limit.set(saved.limit); this.price.set(saved.price); this.sale.set(saved.sale); this.inStock.set(saved.inStock); this.sort.set(saved.sort); }
+        if (restoring && saved) { this.limit.set(saved.limit); this.price.set(saved.price); this.sale.set(saved.sale); this.inStock.set(saved.inStock); this.picked.set(saved.sort); }
         else this.limit.set(12);
         restoring = false;
       });
     });
-    inject(DestroyRef).onDestroy(() => remembered.set(key(), { limit: this.limit(), price: this.price(), sale: this.sale(), inStock: this.inStock(), sort: this.sort() }));
+    inject(DestroyRef).onDestroy(() => remembered.set(key(), { limit: this.limit(), price: this.price(), sale: this.sale(), inStock: this.inStock(), sort: this.picked() }));
     effect(() => this.titleSvc.setTitle(this.title() + ' · FreshMart'));
   }
 

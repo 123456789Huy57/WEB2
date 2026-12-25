@@ -23,6 +23,7 @@ import { ImgFallbackDirective } from '../shared/img-fallback.directive';
           [value]="term()" (input)="typed($event)" (compositionend)="typed($event)" (focus)="open.set(true)">
         @if (open() && term().trim().length > 1) {
           <div class="sugg" id="q-list" role="listbox" aria-label="Gợi ý sản phẩm">
+            @if (shownFor() && hits().length) { <p class="sugg-note small" role="presentation">Đang hiện kết quả cho “{{ shownFor() }}”</p> }
             @for (p of hits().slice(0, 6); track p.id) {
               <a class="sugg-row" role="option" [routerLink]="['/san-pham', p.slug || p.id]" (click)="open.set(false)">
                 <span class="ph"><img [fmImg]="p.name" [src]="ps.img(p)" alt=""></span>
@@ -39,7 +40,7 @@ import { ImgFallbackDirective } from '../shared/img-fallback.directive';
         }
       </form>
       <nav class="h-actions" aria-label="Tài khoản">
-        <a class="h-act" [routerLink]="auth.isAdmin() ? '/admin' : auth.user() ? '/tai-khoan' : '/dang-nhap'" [attr.aria-label]="auth.user() ? 'Tài khoản của ' + (firstName() || 'bạn') : 'Đăng nhập'">
+        <a class="h-act" [routerLink]="auth.isAdmin() ? '/admin' : auth.user() ? '/tai-khoan' : '/dang-nhap'" [attr.aria-label]="auth.user() ? 'Tài khoản của ' + (firstName() || 'bạn') : 'Tài khoản, đăng nhập'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>
           <span class="t">{{ firstName() || 'Tài khoản' }}</span>
         </a>
@@ -76,7 +77,9 @@ export class Header {
   /** Ô tìm kiếm: gợi ý ngay khi gõ từ 2 ký tự */
   protected term = signal('');
   protected open = signal(false);
-  protected hits = computed(() => (this.term().trim().length > 1 ? this.ps.search(this.term().trim()).sort((a, b) => b.sold_count - a.sold_count) : []));
+  private found = computed(() => (this.term().trim().length > 1 ? this.ps.suggest(this.term().trim()) : { items: [], shownFor: undefined }));
+  protected hits = computed(() => this.found().items);
+  protected shownFor = computed(() => this.found().shownFor);
   protected bump = signal(false);
   protected firstName = computed(() => this.auth.user()?.fullName.split(' ').slice(-1)[0] ?? '');
   protected nav = [

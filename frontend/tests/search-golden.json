@@ -1,0 +1,226 @@
+{
+ "note": "Câu tìm thử của người viết thuật toán. name: mẫu trên tên sản phẩm (chữ thường), category: quầy. notSold: món cửa hàng không bán.",
+ "sold": [
+  {
+   "q": "cá",
+   "name": "^cá",
+   "category": [
+    "seafood"
+   ]
+  },
+  {
+   "q": "cá basa",
+   "name": "cá basa"
+  },
+  {
+   "q": "ca basa",
+   "name": "cá basa"
+  },
+  {
+   "q": "trứng",
+   "name": "trứng (gà|vịt|cút)"
+  },
+  {
+   "q": "trung ga",
+   "name": "trứng gà"
+  },
+  {
+   "q": "thịt lợn",
+   "name": "heo|sườn|ba rọi",
+   "category": [
+    "meat"
+   ]
+  },
+  {
+   "q": "thịt heo",
+   "name": "heo|sườn|ba rọi",
+   "category": [
+    "meat"
+   ]
+  },
+  {
+   "q": "ba chỉ heo",
+   "name": "ba rọi"
+  },
+  {
+   "q": "thịt bò",
+   "name": "bò",
+   "category": [
+    "meat"
+   ]
+  },
+  {
+   "q": "bò",
+   "name": "bò",
+   "category": [
+    "meat"
+   ]
+  },
+  {
+   "q": "gà",
+   "name": "gà",
+   "category": [
+    "meat"
+   ]
+  },
+  {
+   "q": "thịt gà",
+   "name": "gà",
+   "category": [
+    "meat"
+   ]
+  },
+  {
+   "q": "ức gà",
+   "name": "ức gà"
+  },
+  {
+   "q": "tôm",
+   "name": "^tôm|tôm thẻ"
+  },
+  {
+   "q": "mì gói",
+   "name": "mì",
+   "category": [
+    "noodles"
+   ]
+  },
+  {
+   "q": "mì tôm",
+   "name": "mì",
+   "category": [
+    "noodles"
+   ]
+  },
+  {
+   "q": "mì",
+   "name": "mì",
+   "category": [
+    "noodles"
+   ]
+  },
+  {
+   "q": "đậu phụ",
+   "name": "đậu hũ"
+  },
+  {
+   "q": "dưa chuột",
+   "name": "dưa leo"
+  },
+  {
+   "q": "rau mùi",
+   "name": "ngò rí"
+  },
+  {
+   "q": "mì chính",
+   "name": "bột ngọt"
+  },
+  {
+   "q": "ngô",
+   "name": "bắp"
+  },
+  {
+   "q": "sữa vinamilk",
+   "name": "vinamilk"
+  },
+  {
+   "q": "vinamilk sữa",
+   "name": "vinamilk"
+  },
+  {
+   "q": "cà chau",
+   "name": "cà chua"
+  },
+  {
+   "q": "cachua",
+   "name": "cà chua"
+  },
+  {
+   "q": "khoai tya",
+   "name": "khoai tây"
+  },
+  {
+   "q": "rau mung",
+   "name": "rau muống"
+  },
+  {
+   "q": "heinekn",
+   "name": "heineken"
+  },
+  {
+   "q": "nước mắn",
+   "name": "nước mắm"
+  },
+  {
+   "q": "gao st25",
+   "name": "st25"
+  },
+  {
+   "q": "gao st 25",
+   "name": "st25"
+  },
+  {
+   "q": "hành",
+   "name": "hành",
+   "category": [
+    "vegetables"
+   ]
+  },
+  {
+   "q": "ớt",
+   "name": "ớt",
+   "category": [
+    "vegetables"
+   ]
+  },
+  {
+   "q": "chanh",
+   "name": "chanh",
+   "category": [
+    "vegetables",
+    "fruits"
+   ]
+  },
+  {
+   "q": "bia",
+   "name": "bia",
+   "category": [
+    "beverages"
+   ]
+  },
+  {
+   "q": "cà phê",
+   "name": "cà phê"
+  },
+  {
+   "q": "cafe",
+   "name": "cà phê"
+  },
+  {
+   "q": "kẹo",
+   "name": "kẹo"
+  },
+  {
+   "q": "bánh tráng",
+   "name": "bánh tráng"
+  }
+ ],
+ "notSold": [
+  "cá thu",
+  "bưởi",
+  "giấy",
+  "dép",
+  "mắm tôm",
+  "tã",
+  "dầu gội",
+  "trà sữa",
+  "bút chì",
+  "kem đánh răng",
+  "nước rửa chén",
+  "sầu riêng",
+  "thịt cừu",
+  "cua hoàng đế",
+  "bánh trung thu",
+  "khăn giấy"
+ ]
+}

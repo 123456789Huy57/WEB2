@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { DataService } from './data.service';
 import { Category, Product } from './models';
-import { norm } from './storage';
+import { suggestProducts } from './catalog-view';
 
 export { cdnImage } from './cdn-image';
 import { cdnImage } from './cdn-image';
@@ -64,8 +64,6 @@ export class ProductService {
     const name = (typeof c === 'string' ? this.category(c)?.name : c?.name) ?? '';
     return name.split(' - ').map((x, i) => (i ? x.toLowerCase() : x)).join(', ').replace(' & ', ', ');
   }
-  search(q: string): Product[] {
-    const k = norm(q);
-    return this.all().filter(p => norm(`${p.name} ${p.categoryName} ${p.brand ?? ''}`).includes(k));
-  }
+  /** Tìm trong các món đang bán, xếp theo độ khớp (search.ts). shownFor: từ khóa đã hiểu lại, để báo cho khách */
+  suggest(q: string): { items: Product[]; shownFor?: string } { return suggestProducts(this.all(), q); }
 }

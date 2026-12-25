@@ -65,8 +65,9 @@
         }
         <button class="btn btn-stone btn-sm f-open" type="button" (click)="filtersOpen.set(!filtersOpen())">{{ filtersOpen() ? 'Ẩn bộ lọc' : 'Bộ lọc' }}</button>
         <label class="sr" for="sort">Sắp xếp</label>
-        <select id="sort" class="sort" [value]="sort()" (change)="sort.set($any($event.target).value)">
-          <option value="pop">{{ mua() ? 'Mua nhiều nhất' : 'Bán chạy nhất' }}</option>
+        <select id="sort" class="sort" [value]="sort()" (change)="picked.set($any($event.target).value)">
+          @if (q() && !mua()) { <option value="rel" [selected]="sort() === 'rel'">Phù hợp nhất</option> }
+          <option value="pop" [selected]="sort() === 'pop'">{{ mua() ? 'Mua nhiều nhất' : 'Bán chạy nhất' }}</option>
           <option value="new">Mới nhất</option>
           <option value="asc">Giá thấp đến cao</option>
           <option value="desc">Giá cao đến thấp</option>
@@ -82,6 +83,8 @@
         @if (active().length > 1) { <button class="chip" type="button" (click)="clear('all')">Xóa tất cả</button> }
       </div>
     }
+    @if (shownFor() && results().length) { <p class="q-note" role="status">Không có món nào ghi đúng “{{ q() }}”. Đang hiện kết quả cho <b>“{{ shownFor() }}”</b>.</p> }
+    @if (aisle(); as a) { <p class="q-note"><a class="link" routerLink="/san-pham" [queryParams]="{ c: a.category, loai: a.sub }">Xem quầy {{ ps.catName(a.label) }}</a></p> }
     <h2 class="sr">Danh sách sản phẩm</h2>
     <div class="p-grid cat-grid">
       @for (p of shown(); track p.id; let i = $index) {
@@ -97,8 +100,10 @@
           <div class="empty cat-empty"><p class="h3">Bạn chưa mua món nào.</p><p class="muted">Sau đơn đầu tiên, các món đã mua sẽ nằm ở đây để lần sau thêm vào giỏ nhanh hơn.</p><a class="btn btn-forest" routerLink="/san-pham">Xem tất cả quầy</a></div>
         } @else {
         <div class="empty cat-empty">
-          <p class="h3">Chưa có sản phẩm khớp bộ lọc này.</p>
-          <p class="muted">Thử bỏ bớt điều kiện hoặc tìm bằng tên gọi khác, ví dụ “ba rọi” thay cho “thịt ba chỉ”.</p>
+          <p class="h3">{{ q() ? 'Cửa hàng chưa có món này.' : 'Chưa có sản phẩm khớp bộ lọc này.' }}</p>
+          @if (tryWords().length) {
+            <p class="muted">Thử tìm riêng: @for (w of tryWords(); track w; let last = $last) { <a class="link" routerLink="/san-pham" [queryParams]="{ q: w }">{{ w }}</a>{{ last ? '' : ', ' }} }</p>
+          } @else { <p class="muted">{{ q() ? 'Thử từ ngắn hơn hoặc xem theo quầy ở danh sách bên cạnh.' : 'Thử bỏ bớt điều kiện lọc.' }}</p> }
           <button class="btn btn-forest" type="button" (click)="clear('all')">Xóa bộ lọc</button>
         </div>
         }

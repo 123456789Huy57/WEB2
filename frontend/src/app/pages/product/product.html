@@ -106,13 +106,13 @@
   </section>
   } @else {
     <section class="band empty">
-      <p class="h3">Sản phẩm này tạm ngừng bán.</p>
+      <h1 class="h3">Sản phẩm này tạm ngừng bán.</h1>
       <a class="btn btn-forest" routerLink="/san-pham" [queryParams]="{ c: p.category }">Xem sản phẩm cùng quầy</a>
     </section>
   }
 } @else {
   <section class="band empty">
-    <p class="h3">Không tìm thấy sản phẩm này.</p>
+    <h1 class="h3">Không tìm thấy sản phẩm này.</h1>
     <p class="muted">Có thể sản phẩm đã ngừng bán. Bạn xem các quầy khác nhé.</p>
     <a class="btn btn-forest" routerLink="/san-pham">Xem tất cả sản phẩm</a>
   </section>

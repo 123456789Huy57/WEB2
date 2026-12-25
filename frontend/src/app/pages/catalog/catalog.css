@@ -80,3 +80,5 @@
 .opt-list button[aria-checked="true"] { color: var(--ink); font-weight: 500; }
 .opt-list button[aria-checked="true"]::before { box-shadow: inset 0 0 0 5px var(--forest); }
 .cat-side { z-index: 30; } .cat-main { position: relative; z-index: 1; }
+
+.q-note { margin: 0 0 16px; }

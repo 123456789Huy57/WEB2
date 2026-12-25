@@ -495,6 +495,7 @@ a.ph, button.ph { display: block; }
 .sugg-nm { display: flex; flex-direction: column; line-height: 1.35; min-width: 0; }
 .sugg-nm .small { margin-top: 2px; }
 .sugg-empty { padding: 12px; color: var(--muted); font-size: 15px; }
+.sugg-note { margin: 0; padding: 6px 8px; color: var(--muted); }
 .sugg-all { margin-top: 4px; padding: 12px; border: 0; border-radius: var(--r); background: var(--stone); color: var(--forest); font-weight: 600; }
 .sugg-all:hover { background: var(--stone-2); }
 .search input::-webkit-search-cancel-button, .search input::-webkit-calendar-picker-indicator { display: none; -webkit-appearance: none; }
