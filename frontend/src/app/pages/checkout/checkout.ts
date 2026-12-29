@@ -31,7 +31,7 @@ export class Checkout {
   protected cart = inject(CartService);
   protected ps = inject(ProductService);
   protected auth = inject(AuthService);
-  private vs = inject(VoucherService);
+  protected vs = inject(VoucherService);
   protected orders = inject(OrderService);
   private toast = inject(ToastService);
   private router = inject(Router);

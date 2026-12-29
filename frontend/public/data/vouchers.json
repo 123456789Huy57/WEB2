@@ -12,7 +12,7 @@
   "usageLimit": 1000,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  },
  {
@@ -28,7 +28,7 @@
   "usageLimit": 500,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  },
  {
@@ -44,7 +44,7 @@
   "usageLimit": 300,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  },
  {
@@ -60,7 +60,7 @@
   "usageLimit": 200,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  },
  {
@@ -76,7 +76,7 @@
   "usageLimit": 250,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  },
  {
@@ -92,7 +92,7 @@
   "usageLimit": 999,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  },
  {
@@ -108,7 +108,7 @@
   "usageLimit": 500,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  },
  {
@@ -124,7 +124,7 @@
   "usageLimit": 150,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  },
  {
@@ -140,7 +140,7 @@
   "usageLimit": 100,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  },
  {
@@ -156,7 +156,7 @@
   "usageLimit": 700,
   "usedCount": 0,
   "startDate": "2026-01-01",
-  "endDate": "2026-12-31",
+  "endDate": "2027-03-31",
   "isActive": true
  }
 ]

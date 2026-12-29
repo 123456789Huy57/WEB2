@@ -6,3 +6,6 @@ coverage/
 *.log
 .local-mail/
 public/images/uploads/
+
+# File trả lại do các lệnh vouchers:* lưu ra máy
+voucher-*.json

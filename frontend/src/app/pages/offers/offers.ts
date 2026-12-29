@@ -13,15 +13,19 @@ import { VoucherList } from '../../shared/voucher-list';
   template: `
     <section class="page-head band">
       <h1 class="h2">Ưu đãi tuần này</h1>
-      <p>Lưu mã trước, khi thanh toán mã đã lưu hiện ở đầu danh sách. Mỗi đơn dùng được một mã.</p>
+      @if (!none()) { <p>Lưu mã trước, khi thanh toán mã đã lưu hiện ở đầu danh sách. Mỗi đơn dùng được một mã.</p> }
     </section>
     <section class="band" aria-label="Mã giảm giá">
-      <div class="tabs v-tabs" role="group" aria-label="Lọc mã">
-        @for (k of kinds; track k.key) {
-          <button class="tab" type="button" [attr.aria-pressed]="kind() === k.key" (click)="kind.set(k.key)">{{ k.label }}</button>
-        }
-      </div>
-      <fm-voucher-list [list]="vouchers()" />
+      @if (none()) {
+        <div class="empty"><p class="h3">Hiện chưa có mã giảm giá.</p><p class="muted">Đơn từ 300.000 đ vẫn được miễn phí giao. Các món đang giảm giá ở ngay bên dưới.</p></div>
+      } @else {
+        <div class="tabs v-tabs" role="group" aria-label="Lọc mã">
+          @for (k of kinds; track k.key) {
+            <button class="tab" type="button" [attr.aria-pressed]="kind() === k.key" (click)="kind.set(k.key)">{{ k.label }}</button>
+          }
+        </div>
+        <fm-voucher-list [list]="vouchers()" />
+      }
     </section>
     <section class="sec band" aria-labelledby="h-sale">
       <div class="sec-head">
@@ -45,6 +49,7 @@ export class Offers {
   ];
   protected kind = signal<'all' | 'product' | 'shipping'>('all');
   protected limit = signal(16);
+  protected none = this.vs.none;
   protected vouchers = computed(() => this.vs.all().filter(v => this.kind() === 'all' || v.category === this.kind()));
   protected sale = computed(() => this.ps.all().filter(p => this.ps.off(p) > 0 && p.stock > 0).sort((a, b) => this.ps.off(b) - this.ps.off(a)));
 }

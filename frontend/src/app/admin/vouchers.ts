@@ -4,6 +4,7 @@ import { DataService } from '../core/data.service';
 import { apiMessage } from '../core/auth.service';
 import { VoucherService } from '../core/voucher.service';
 import { ToastService } from '../core/toast.service';
+import { vnDay } from '../core/vn-date';
 import { Voucher } from '../core/models';
 import { VndPipe } from '../shared/vnd.pipe';
 import { WriteGuardDirective } from '../shared/write-guard.directive';
@@ -27,7 +28,7 @@ import { WriteGuardDirective } from '../shared/write-guard.directive';
             <td class="r num">{{ v.minOrderValue | vnd }}</td>
             <td class="num small">{{ fmt(v.startDate) }} – {{ fmt(v.endDate) }}</td>
             <td class="r num">{{ v.usedCount ?? 0 }}{{ v.usageLimit ? ' / ' + v.usageLimit : '' }}</td>
-            <td><span class="pill" [class.on]="v.isActive">{{ v.isActive ? 'Đang chạy' : 'Đã tắt' }}</span></td>
+            <td><span class="pill" [class.on]="v.isActive && v.endDate >= today" [class.warn]="v.isActive && v.endDate < today">{{ !v.isActive ? 'Đã tắt' : v.endDate < today ? 'Hết hạn' : 'Đang chạy' }}</span></td>
             <td class="r" style="white-space:nowrap"><button class="link-btn" type="button" (click)="edit(v)">Sửa</button><button class="link-btn" type="button" style="margin-left:12px" fmWrite (click)="toggle(v)">{{ v.isActive ? 'Tắt' : 'Bật' }}</button></td>
           </tr>
         }
@@ -63,6 +64,7 @@ export class AdminVouchers {
   protected vs = inject(VoucherService);
   private toast = inject(ToastService);
   protected list = this.data.vouchers;
+  protected today = vnDay();
   protected dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
   protected editing = signal<Voucher | null>(null);
   protected tried = signal(false);
@@ -91,9 +93,8 @@ export class AdminVouchers {
   }
   protected edit(v: Voucher | null): void {
     this.editing.set(v); this.tried.set(false);
-    const today = new Date().toISOString().slice(0, 10);
     this.form.reset(v ? { code: v.code, title: v.title, category: v.category, discountType: v.discountType, discountValue: v.discountValue, minOrderValue: v.minOrderValue, maxDiscountValue: v.maxDiscountValue ?? 0, startDate: v.startDate, endDate: v.endDate, isActive: v.isActive, audience: v.audience ?? 'all', perUserLimit: v.perUserLimit ?? 1, usageLimit: v.usageLimit ?? 0 }
-      : { code: '', title: '', category: 'product', discountType: 'percent', discountValue: 10, minOrderValue: 0, maxDiscountValue: 0, startDate: today, endDate: '2026-12-31', isActive: true, audience: 'all', perUserLimit: 1, usageLimit: 0 });
+      : { code: '', title: '', category: 'product', discountType: 'percent', discountValue: 10, minOrderValue: 0, maxDiscountValue: 0, startDate: vnDay(), endDate: vnDay(30), isActive: true, audience: 'all', perUserLimit: 1, usageLimit: 0 });
     if (v) this.form.controls.code.disable(); else this.form.controls.code.enable();
     this.dlg().nativeElement.showModal();
   }

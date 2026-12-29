@@ -5,6 +5,7 @@ import { DataService } from './data.service';
 import { AuthService } from './auth.service';
 import { Voucher } from './models';
 import { vnd } from './storage';
+import { vnDay } from './vn-date';
 
 /**
  * Voucher lấy từ API. Kiểm tra ở đây chỉ để gợi ý trên giao diện;
@@ -17,6 +18,8 @@ export class VoucherService {
   private auth = inject(AuthService);
   /** Voucher đang chạy (admin: tất cả voucher) */
   readonly all = computed(() => this.data.vouchers().filter(v => v.isActive));
+  /** Đã tải xong mà cửa hàng không có mã nào đang chạy. Đang tải hoặc tải lỗi thì không tính là hết mã. */
+  readonly none = computed(() => this.data.loaded() && !this.data.error() && !this.all().length);
   /** "Ưu đãi của tôi": mã đã lưu + mã khách mới */
   readonly mine = signal<Voucher[]>([]);
   /** Mã người dùng đã bấm "Lưu mã" */
@@ -39,7 +42,7 @@ export class VoucherService {
   isFirstOrderOnly(v: Voucher): boolean { return v.audience === 'new_customer'; }
   check(v: Voucher | undefined, subtotal: number, hasOrdered = false): { ok: boolean; msg: string } {
     if (!v || !v.isActive) return { ok: false, msg: 'Mã không tồn tại hoặc đã hết hạn' };
-    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const today = vnDay();
     if ((v.startDate && today < v.startDate) || (v.endDate && today > v.endDate)) return { ok: false, msg: `Mã ${v.code} đã hết hạn` };
     if (v.remaining === 0) return { ok: false, msg: `Mã ${v.code} đã hết lượt` };
     if (v.usedByMe && v.usedByMe >= (v.perUserLimit ?? 1)) return { ok: false, msg: `Bạn đã dùng mã ${v.code}` };

@@ -135,7 +135,7 @@ Chạy trong thư mục `backend`:
 | `npm test` | Unit test, không cần database |
 | `npm run test:integration` | Integration test phần tài khoản và sản phẩm |
 | `npm run test:b` | Integration test giỏ, đơn, thanh toán, kho, voucher |
-| `npm run test:c` | Integration test đối soát tiền, quản trị đơn, tài khoản demo, sổ kho |
+| `npm run test:c` | Integration test đối soát tiền, quản trị đơn, tài khoản demo, sổ kho, voucher |
 | `npm run check:db` | Kiểm tra kết nối database và in lý do nếu lỗi |
 | `npm run db:setup` | Tạo collection, luật kiểm tra, index và dữ liệu mẫu còn thiếu. Chạy lại không mất dữ liệu |
 | `npm run db:sync` | Cập nhật nội dung sản phẩm và công thức, không đụng tới giá, tồn kho, đơn hàng |
@@ -146,15 +146,20 @@ Chạy trong thư mục `backend`:
 | `npm run inventory:open` | Mở sổ kho cho hàng có từ trước khi có sổ |
 | `npm run migrate:payments` | Chuyển khoản thiếu của đơn đã hủy sang cần hoàn tiền |
 | `npm run backfill:orders` | Thêm trường tìm kiếm cho đơn cũ |
+| `npm run vouchers:extend` | Gia hạn voucher mẫu hết hạn 31/12/2026 |
 | `npm run mail:inbox` | Xem email thử khi chưa cấu hình SMTP |
 
-Bốn lệnh `create:admin`, `inventory:open`, `migrate:payments`, `backfill:orders` mặc định chỉ xem. Muốn ghi thì thêm `-- --apply`.
+Các lệnh `create:admin`, `inventory:open`, `migrate:payments`, `backfill:orders`, `vouchers:extend` mặc định chỉ xem. Muốn ghi thì thêm `-- --apply`.
 
 Integration test tự tạo một database tạm và xóa sau khi chạy, không ảnh hưởng dữ liệu đang dùng.
 
 Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm run build` để đóng gói bản production, `npm test` để kiểm tra quy tắc giỏ hàng, mua lại, đơn hàng và tìm kiếm (cần Node.js 22.18 trở lên). `node tools/search.ts "thịt lợn"` thử ô tìm kiếm ngay trên terminal.
 
 ## Cập nhật sau khi nộp đồ án
+
+**29/12/2026, vòng 3.** Sửa sau khi nộp bài, có AI hỗ trợ viết code, test và tài liệu. Không thêm biến môi trường. Thứ tự deploy xem [docs/deployment.md](docs/deployment.md) mục 7.
+
+- **Voucher hết hạn.** Mọi mã mẫu hết hạn ngày 31/12/2026. Có lệnh gia hạn, chỉ xem trước khi ghi và trả lại được. Khi không còn mã nào đang chạy, trang Ưu đãi nói rõ thay vì để trống. Form tạo mã không còn điền sẵn một ngày đã qua.
 
 **25/12/2026, vòng 2.** Sửa cả backend và frontend, có AI hỗ trợ viết code và test. Không thêm biến môi trường. Thứ tự deploy và các script dữ liệu xem [docs/deployment.md](docs/deployment.md) mục 6.
 

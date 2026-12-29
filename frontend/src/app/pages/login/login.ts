@@ -1,7 +1,8 @@
-import { Component, ViewEncapsulation, inject, input, signal } from '@angular/core';
+import { Component, ViewEncapsulation, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { VoucherService } from '../../core/voucher.service';
 
 type Errors = Partial<Record<'identifier' | 'password' | 'fullName' | 'phone' | 'email' | 'confirm', string>>;
 
@@ -49,7 +50,7 @@ type Errors = Partial<Record<'identifier' | 'password' | 'fullName' | 'phone' | 
         } @else {
           <form class="auth-form" (ngSubmit)="register()" novalidate>
             <h1 class="h2">Tạo tài khoản</h1>
-            <p class="muted">Nhận mã WELCOME10 giảm 10% cho đơn đầu tiên.</p>
+            <p class="muted">{{ welcome() ? 'Nhận mã ' + welcome()!.code + ' cho đơn đầu tiên: ' + welcome()!.title + '.' : 'Để đặt hàng, theo dõi đơn và lưu món yêu thích.' }}</p>
             <div class="field">
               <label for="up-name">Họ và tên</label>
               <input id="up-name" name="name" autocomplete="name" required [(ngModel)]="fullName" [attr.aria-invalid]="!!fe().fullName">
@@ -93,6 +94,9 @@ export class Login {
   readonly admin = input<string>();
   private auth = inject(AuthService);
   private router = inject(Router);
+  private vs = inject(VoucherService);
+  /** Chỉ hứa mã khi mã đang chạy thật */
+  protected welcome = computed(() => this.vs.all().find(v => v.code === 'WELCOME10'));
   protected signup = signal(false);
   protected busy = signal(false);
   protected showPw = signal(false);

@@ -32,6 +32,8 @@ export class DataService {
   readonly stores = signal<Store[]>([]);
   readonly users = signal<User[]>([]);
   readonly error = signal('');
+  /** Lần tải gần nhất đã xong và không lỗi. Danh sách trống chỉ có nghĩa là "không có" khi cờ này bật. */
+  readonly loaded = signal(false);
   /** Đang chờ server thức dậy: hiện thông báo phía trên trang, không thay nội dung trang */
   readonly waking = signal(false);
 
@@ -68,6 +70,7 @@ export class DataService {
   private async fetchCatalog(admin: boolean): Promise<void> {
     const turn = ++this.turn;
     this.error.set('');
+    this.loaded.set(false);
     this.users.set([]);
     const slow = setTimeout(() => this.waking.set(true), 4000); // server treo chứ chưa báo lỗi
     try {
@@ -82,6 +85,7 @@ export class DataService {
       this.products.set(d.products);
       this.categories.set(d.categories);
       this.vouchers.set(d.vouchers);
+      this.loaded.set(true);
       if (d.users) {
         const users = [...d.users.items];
         for (let page = 2; users.length < d.users.total; page++) {

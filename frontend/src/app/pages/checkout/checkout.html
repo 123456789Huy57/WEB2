@@ -65,7 +65,7 @@
               <option [value]="v.code" [disabled]="!v.ok" [selected]="v.code === cart.voucherCode()">{{ v.code }} · {{ v.title }}{{ v.ok ? '' : ' — ' + v.why }}</option>
             }
           </select>
-          <p class="small" [class.ok-note]="!!t().voucher" [class.muted]="!t().voucher" style="margin-top:8px">{{ t().voucher ? 'Bạn tiết kiệm ' + (t().disc | vnd) : (t().voucherMsg || 'Mã đã lưu ở trang Ưu đãi hiện ở đầu danh sách.') }}</p>
+          <p class="small" [class.ok-note]="!!t().voucher" [class.muted]="!t().voucher" style="margin-top:8px">{{ t().voucher ? 'Bạn tiết kiệm ' + (t().disc | vnd) : (t().voucherMsg || (vs.none() ? 'Hiện chưa có mã giảm giá.' : 'Mã đã lưu ở trang Ưu đãi hiện ở đầu danh sách.')) }}</p>
         </div>
         <div class="sum">
           <div><span>Tiền hàng</span><span class="num">{{ t().sub | vnd }}</span></div>

@@ -89,6 +89,18 @@ Bản cũ và bản mới chạy cùng nhau được trong lúc deploy, và web 
 
 Quay lui code: chọn bản deploy trước trên Render và Vercel. Dữ liệu bản mới ghi thì bản cũ vẫn đọc được, nhưng bản cũ không hiện khoản tiền chưa khớp và không cộng dồn khoản chuyển thiếu. Nếu quay lui sau khi đã có đơn trả thành nhiều lần, đối chiếu các đơn đó với sao kê.
 
+## 7. Nâng cấp lên bản 29/12/2026
+
+Không có biến môi trường mới, không cần chạy lại `db:setup`. Sao lưu như bước 1 của mục 6 trước khi chạy lệnh nào có `--apply`.
+
+**Gia hạn voucher, cần trước 01/01/2027.** Không phải chờ deploy bản mới: sửa tay ở `/admin/voucher` bằng tài khoản quản trị riêng cũng được. Dùng lệnh thì đặt `MONGODB_URI`, `MONGODB_DB` trong `backend/.env` trên máy là của bản thật, rồi trong thư mục `backend`:
+
+1. `npm run vouchers:extend` chỉ xem. Đọc hai dòng `Máy chủ` và `Database` để chắc là đúng bản thật.
+2. `npm run vouchers:extend -- --apply` ghi, và lưu một file `voucher-gia-han-<giờ>.json` trong thư mục đang đứng.
+3. Trả lại: `npm run vouchers:extend -- --undo <file>` để xem, thêm `--apply` để ghi. Mã đã được sửa tay ở chỗ khác thì giữ nguyên.
+
+Lệnh chỉ đổi ngày kết thúc của mã mẫu đang bật và còn đúng ngày 31/12/2026, thành 31/03/2027.
+
 ## Lưu ý gói miễn phí
 
 - Render Free tắt máy chủ sau 15 phút không có truy cập; lượt đầu sau đó chờ khoảng nửa phút đến một phút. Trước buổi demo mở `/api/health` để đánh thức. Muốn luôn thức: tạo lịch gọi `https://<tên miền>/api/health` mỗi 10 phút trên cron-job.org hoặc UptimeRobot.
