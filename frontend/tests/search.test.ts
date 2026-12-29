@@ -73,6 +73,9 @@ test('gõ tên món ăn thì ra nguyên liệu và có báo; món không bán v�
   assert.equal(find(products, 'thịt bò xào').shownFor, 'thịt bò');
   assert.ok(find(products, 'thịt bò xào').items.every(p => p.subcategoryName === 'Thịt bò' || /bò/i.test(p.name)));
   assert.equal(find(products, 'thit bo xao').shownFor, 'thit bo');
+  assert.equal(find(products, 'thịt kho tàu').shownFor, 'thịt heo');
+  assert.ok(find(products, 'thịt kho tàu').items.every(p => !/bò|hến|sò|gà/i.test(p.name)), 'thịt kho tàu không ra thịt bò, thịt hến');
+  assert.equal(find(products, 'thit kho').shownFor, 'thit heo');
   assert.equal(find(products, 'rau muống xào tỏi').shownFor, 'rau muống');
   for (const q of ['quả dứa', 'ngao', 'thìa là', 'nấm kim trâm', 'khoai lan', 'cocacola', 'nước rửa bát', 'ngao xào', 'đồ nấu lẩu']) assert.deepEqual(names(q), [], q);
 });

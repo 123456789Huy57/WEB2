@@ -183,7 +183,10 @@ function withoutCooking(query: string): string | null {
   const is = (w: string, list: string[]) => list.some(x => marked ? canon(w) === canon(x) : foldWord(w) === foldWord(x));
   const at = words.findIndex((w, i) => i > 0 && is(w, COOKING));
   const kept = (at > 0 ? words.slice(0, at) : words).filter(w => !is(w, EXTRA));
-  return kept.length && kept.length < words.length ? kept.join(' ') : null;
+  if (!kept.length || kept.length === words.length) return null;
+  // "thịt kho tàu", "thịt rang": trong tên món ăn, "thịt" không nói gì thêm là thịt heo.
+  if (kept.length === 1 && at > 0 && is(kept[0], ['thịt'])) return `${kept[0]} heo`;
+  return kept.join(' ');
 }
 
 export function searchProducts<T extends SearchableProduct>(products: readonly T[], query: string): SearchResult<T> {
