@@ -140,7 +140,7 @@ fm-root:has(.about-bottom) .footer { margin-top: 0; }
   .about-fact, .about-fact:nth-child(3) { padding: 16px 0; border-left: 0; border-top: 1px solid var(--fact-line); }
   .about-fact:first-child { border-top: 0; }
   .about-hero-visual { padding-left: 16px; }
-  .about-sticker { left: 16px; width: 92px; padding: 8px; }
+  .about-sticker { left: 34px; /* chữ xoay nghiêng vẫn nằm trong màn hình */ width: 92px; padding: 8px; }
   .about-sticker strong { font-size: 22px; }
   .about-sticker span { font-size: 9px; }
   .about-hero-caption { padding: 12px 14px; font-size: 14px; }

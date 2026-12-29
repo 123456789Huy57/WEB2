@@ -8,9 +8,9 @@
 .hs-video video { object-fit: cover; }
 /* Lớp tối mờ để chữ trắng đọc rõ trên mọi khung hình */
 .hs-video::after { content: ""; background: rgb(18 18 18 / .42); }
-.hs-copy { position: relative; z-index: 1; max-width: 920px; }
+.hs-copy { position: relative; z-index: 1; min-width: 0; max-width: min(920px, 100%); }
 .hs-copy h2 { font-family: var(--display); font-weight: 700; font-size: clamp(40px, min(5.6vw, 11svh), 96px); line-height: var(--lh-head); text-transform: uppercase; }
-.hs-copy p { margin: 20px auto 0; max-width: 40ch; font-size: var(--t-lead); }
+.hs-copy p { margin: 20px auto 0; max-width: 40ch; font-size: var(--t-lead); text-wrap: balance; }
 .hs-copy .btn { margin-top: clamp(20px, 4svh, 32px); background: var(--yellow); color: var(--ink); }
 .hs-copy .btn:hover { background: var(--cream); }
 .hs :focus-visible { outline-color: var(--yellow); }

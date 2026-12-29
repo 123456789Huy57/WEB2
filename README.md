@@ -154,7 +154,7 @@ Các lệnh `create:admin`, `inventory:open`, `migrate:payments`, `backfill:orde
 
 Integration test tự tạo một database tạm và xóa sau khi chạy, không ảnh hưởng dữ liệu đang dùng.
 
-Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm run build` để đóng gói bản production, `npm test` để kiểm tra quy tắc giỏ hàng, mua lại, đơn hàng và tìm kiếm (cần Node.js 22.18 trở lên). `node tools/search.ts "thịt lợn"` thử ô tìm kiếm ngay trên terminal.
+Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm run build` để đóng gói bản production, `npm run test:layout` (sau khi build, cần Chrome) để tìm chữ bị cắt ở màn hình hẹp, `npm test` để kiểm tra quy tắc giỏ hàng, mua lại, đơn hàng và tìm kiếm (cần Node.js 22.18 trở lên). `node tools/search.ts "thịt lợn"` thử ô tìm kiếm ngay trên terminal.
 
 ## Cập nhật sau khi nộp đồ án
 
@@ -164,7 +164,7 @@ Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm r
 - **Voucher theo quầy.** Trước đây giỏ chỉ có bia vẫn được giảm bằng mã rau củ, trái cây, thịt cá. Giờ server kiểm từng món trong giỏ khi báo giá và khi đặt đơn, chỉ giảm trên tiền món đúng quầy. Admin chọn quầy khi tạo mã.
 - **Giờ giao.** Web từng hứa giao trong 1–2 giờ, trong khi server chỉ có bốn khung: đặt lúc 11:15 thì sớm nhất là 16:00. Giờ mọi trang ghi "Đặt trước 17:00, nhận trong ngày theo khung giờ bạn chọn", lấy từ một file và có test đối chiếu với khung giờ của server. Cũng sửa các câu sai khác: ví MoMo, đặt hàng không cần tài khoản, giao tỉnh lân cận, phí theo khoảng cách. Chưa có lịch nghỉ lễ và server chưa kiểm địa chỉ có nằm trong nội thành hay không.
 - **Phiên đăng nhập.** Bấm đăng xuất đúng lúc một tab khác đang sửa giỏ thì phiên vừa xóa bị ghi lại, cookie cũ vẫn đăng nhập được. Đã sửa. Lỗi này lộ ra khi tìm nguyên nhân test tích hợp lúc xanh lúc đỏ; test đó giờ chạy 45 lượt liền đều xanh.
-- **Tìm theo tên món ăn.** "lạc rang", "thịt nạc xay", "thịt bò xào" trước đây ra 0 món. Giờ web tìm phần nguyên liệu và ghi rõ đang hiện kết quả cho từ nào. Chỉ hiểu một danh sách từ ngắn (rang, xào, kho, nạc), nên "đồ nấu lẩu" vẫn chưa ra.
+- **Tìm theo tên món ăn.** "lạc rang", "thịt nạc xay", "thịt bò xào" trước đây ra 0 món. Giờ web tìm phần nguyên liệu và ghi rõ đang hiện kết quả cho từ nào. "thịt kho tàu" ra thịt heo. Chỉ hiểu một danh sách từ ngắn (rang, xào, kho, nạc), nên "đồ nấu lẩu" vẫn chưa ra.
 - **Trang Tổng quan** tách "Giá trị đơn đặt" và "Đã thu". Trước đây ô "Doanh thu" cộng cả đơn chưa trả tiền.
 - **Tài liệu:** quy tắc nối tới test, sơ đồ xử lý đơn vẽ lại theo code, sửa số sai trong docs/database.md.
 
