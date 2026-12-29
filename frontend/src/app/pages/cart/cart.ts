@@ -43,10 +43,10 @@ export class CartPage {
   /** Gợi ý tối đa 3 mã đang chạy mà giỏ hiện tại đủ điều kiện (chỉ để gợi ý; server vẫn kiểm tra lại khi áp dụng) */
   protected suggestions = computed(() => {
     if (this.applied() || !this.auth.user()) return []; // server chỉ nhận mã của tài khoản đã đăng nhập
-    const sub = this.t().sub, seen = new Set<string>();
+    const sub = this.t().sub, values = this.cart.values(), seen = new Set<string>();
     return [...this.vs.mine(), ...this.vs.all()]
-      .filter(v => !seen.has(v.code) && seen.add(v.code) && !this.vs.isFirstOrderOnly(v) && this.vs.check(v, sub).ok)
-      .sort((a, b) => this.vs.discount(b, sub, this.t().ship) - this.vs.discount(a, sub, this.t().ship))
+      .filter(v => !seen.has(v.code) && seen.add(v.code) && !this.vs.isFirstOrderOnly(v) && this.vs.check(v, sub, values).ok)
+      .sort((a, b) => this.vs.discount(b, values, this.t().ship) - this.vs.discount(a, values, this.t().ship))
       .slice(0, 3);
   });
   private vInput = viewChild<ElementRef<HTMLInputElement>>('vInput');

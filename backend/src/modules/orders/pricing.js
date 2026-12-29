@@ -15,7 +15,7 @@ function priceLine(item, product) {
   return {
     line: {
       productId: product.id, quantity: item.quantity,
-      product: { id: product.id, name: product.name, slug: product.slug, unit: product.unit, image_url: product.image_url, stock: product.stock },
+      product: { id: product.id, name: product.name, slug: product.slug, unit: product.unit, image_url: product.image_url, stock: product.stock, category: product.category },
       unitPrice, lineTotal: Math.round(unitPrice * item.quantity),
     },
   };
@@ -32,10 +32,16 @@ function priceCart(items, products) {
   return { lines, issues, subtotal, shippingFee: shippingFee(subtotal) };
 }
 
-// Số tiền voucher giảm, giới hạn theo phần được giảm (tiền hàng hoặc phí ship).
-function voucherDiscount(voucher, subtotal, fee) {
+/** Tiền hàng mà voucher được tính trên đó. Mã theo quầy (categoryIds) chỉ tính các món thuộc quầy đó; trống là mọi quầy. */
+function eligibleSubtotal(voucher, lines) {
+  const only = voucher.categoryIds;
+  return lines.filter(l => !only?.length || only.includes(l.product.category)).reduce((sum, l) => sum + l.lineTotal, 0);
+}
+
+// Số tiền voucher giảm, giới hạn theo phần được giảm (tiền hàng được tính, hoặc phí ship).
+function voucherDiscount(voucher, eligible, fee) {
   if (!voucher) return { productDiscount: 0, shippingDiscount: 0 };
-  const base = voucher.category === 'shipping' ? fee : subtotal;
+  const base = voucher.category === 'shipping' ? fee : eligible;
   let amount = voucher.discountType === 'percent' ? Math.round(base * voucher.discountValue / 100) : voucher.discountValue;
   if (voucher.maxDiscountValue) amount = Math.min(amount, voucher.maxDiscountValue);
   amount = Math.max(0, Math.min(amount, base));
@@ -51,4 +57,4 @@ function totals(subtotal, fee, discount = { productDiscount: 0, shippingDiscount
   };
 }
 
-module.exports = { isOnStep, priceLine, priceCart, voucherDiscount, totals };
+module.exports = { isOnStep, priceLine, priceCart, eligibleSubtotal, voucherDiscount, totals };

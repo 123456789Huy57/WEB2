@@ -5,6 +5,7 @@ import { apiMessage } from '../core/auth.service';
 import { VoucherService } from '../core/voucher.service';
 import { ToastService } from '../core/toast.service';
 import { vnDay } from '../core/vn-date';
+import { categoryIdsToSend } from '../core/voucher-rules';
 import { Voucher } from '../core/models';
 import { VndPipe } from '../shared/vnd.pipe';
 import { WriteGuardDirective } from '../shared/write-guard.directive';
@@ -12,6 +13,10 @@ import { WriteGuardDirective } from '../shared/write-guard.directive';
 @Component({
   selector: 'fm-admin-vouchers',
   imports: [ReactiveFormsModule, VndPipe, WriteGuardDirective],
+  styles: `
+    .vf-aisles { border: 1px solid var(--stone-2); border-radius: 3px; padding: 12px 14px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 16px; }
+    .vf-aisles legend { padding: 0 6px; font-size: 14px; font-weight: 600; }
+  `,
   template: `
     <div class="adm-head">
       <div><h1 class="h2">Voucher</h1><p>Mã tắt thì khách không áp dụng được nữa, kể cả mã đã lưu.</p></div>
@@ -23,7 +28,7 @@ import { WriteGuardDirective } from '../shared/write-guard.directive';
         @for (v of list(); track v.code) {
           <tr [class.dim]="!v.isActive">
             <td><b>{{ v.code }}</b></td>
-            <td>{{ v.title }}<br><span class="small muted">{{ v.category === 'shipping' ? 'Giảm phí giao' : 'Giảm tiền hàng' }}{{ vs.isFirstOrderOnly(v) ? ' · chỉ khách mới' : '' }}{{ v.perUserLimit && v.perUserLimit > 1 ? ' · ' + v.perUserLimit + ' lần/khách' : '' }}</span></td>
+            <td>{{ v.title }}<br><span class="small muted">{{ v.category === 'shipping' ? 'Giảm phí giao' : v.categoryIds?.length ? 'Chỉ quầy ' + vs.aisles(v) : 'Giảm tiền hàng, mọi quầy' }}{{ vs.isFirstOrderOnly(v) ? ' · chỉ khách mới' : '' }}{{ v.perUserLimit && v.perUserLimit > 1 ? ' · ' + v.perUserLimit + ' lần/khách' : '' }}</span></td>
             <td class="r num">{{ v.discountType === 'percent' ? v.discountValue + '%' : (v.discountValue | vnd) }}@if (v.maxDiscountValue) { <br><span class="small muted">tối đa {{ v.maxDiscountValue | vnd }}</span> }</td>
             <td class="r num">{{ v.minOrderValue | vnd }}</td>
             <td class="num small">{{ fmt(v.startDate) }} – {{ fmt(v.endDate) }}</td>
@@ -51,6 +56,14 @@ import { WriteGuardDirective } from '../shared/write-guard.directive';
           <div class="field"><label for="vf-aud">Đối tượng</label><select id="vf-aud" formControlName="audience"><option value="all">Mọi khách đã đăng nhập</option><option value="new_customer">Chỉ khách mới (chưa có đơn)</option></select></div>
           <div class="field"><label for="vf-per">Số lần mỗi khách</label><input id="vf-per" type="number" min="1" formControlName="perUserLimit"></div>
           <div class="field"><label for="vf-lim">Tổng suất (0 = không giới hạn)</label><input id="vf-lim" type="number" min="0" formControlName="usageLimit"></div>
+          @if (form.controls.category.value === 'product') {
+            <fieldset class="full vf-aisles">
+              <legend>Quầy áp dụng <span class="small muted">{{ aisles().length ? aisles().length + ' quầy' : 'không chọn là mọi quầy' }}</span></legend>
+              @for (c of data.categories(); track c.id) {
+                <label class="check"><input type="checkbox" [checked]="aisles().includes(c.id)" (change)="pick(c.id)"> {{ c.name }}</label>
+              }
+            </fieldset>
+          }
           <label class="check full"><input type="checkbox" formControlName="isActive"> Đang chạy</label>
         </div>
         @if (tried() && formErr()) { <p class="err small">{{ formErr() }}</p> }
@@ -60,13 +73,15 @@ import { WriteGuardDirective } from '../shared/write-guard.directive';
   `
 })
 export class AdminVouchers {
-  private data = inject(DataService);
+  protected data = inject(DataService);
   protected vs = inject(VoucherService);
   private toast = inject(ToastService);
   protected list = this.data.vouchers;
   protected today = vnDay();
   protected dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
   protected editing = signal<Voucher | null>(null);
+  protected aisles = signal<string[]>([]);
+  protected pick(id: string): void { this.aisles.update(l => l.includes(id) ? l.filter(x => x !== id) : [...l, id]); }
   protected tried = signal(false);
   protected form = inject(FormBuilder).nonNullable.group({
     code: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9]{3,20}$/)]], title: ['', Validators.required],
@@ -92,7 +107,7 @@ export class AdminVouchers {
     return '';
   }
   protected edit(v: Voucher | null): void {
-    this.editing.set(v); this.tried.set(false);
+    this.editing.set(v); this.tried.set(false); this.aisles.set(v?.categoryIds ?? []);
     this.form.reset(v ? { code: v.code, title: v.title, category: v.category, discountType: v.discountType, discountValue: v.discountValue, minOrderValue: v.minOrderValue, maxDiscountValue: v.maxDiscountValue ?? 0, startDate: v.startDate, endDate: v.endDate, isActive: v.isActive, audience: v.audience ?? 'all', perUserLimit: v.perUserLimit ?? 1, usageLimit: v.usageLimit ?? 0 }
       : { code: '', title: '', category: 'product', discountType: 'percent', discountValue: 10, minOrderValue: 0, maxDiscountValue: 0, startDate: vnDay(), endDate: vnDay(30), isActive: true, audience: 'all', perUserLimit: 1, usageLimit: 0 });
     if (v) this.form.controls.code.disable(); else this.form.controls.code.enable();
@@ -109,6 +124,8 @@ export class AdminVouchers {
       maxDiscountValue: f.maxDiscountValue || null, startDate: f.startDate, endDate: f.endDate, isActive: f.isActive,
       audience: f.audience, perUserLimit: f.perUserLimit, usageLimit: f.usageLimit || null
     };
+    const categoryIds = categoryIdsToSend(this.aisles(), old, f.category);
+    if (categoryIds) body.categoryIds = categoryIds;
     this.busy.set(true);
     try {
       const saved = await this.data.saveVoucher(body, old?.id);

@@ -1,4 +1,4 @@
-// Luật kiểm tra dữ liệu ngay trong MongoDB ($jsonSchema + $expr). Xem docs/database-schema.md.
+// Luật kiểm tra dữ liệu ngay trong MongoDB ($jsonSchema + $expr). Xem docs/database.md.
 // Code đã validate trước khi ghi; đây là lớp bảo vệ cuối: dù code có lỗi, database vẫn từ chối dữ liệu sai.
 // validationLevel "moderate": chỉ kiểm tra khi thêm mới hoặc sửa bản ghi đang hợp lệ, không chặn dữ liệu cũ.
 
@@ -108,7 +108,7 @@ const collections = {
         discountValue: positive, minOrderValue: money, maxDiscountValue: { bsonType: ['number', 'null'], minimum: 0 },
         audience: { enum: ['all', 'new_customer'] }, perUserLimit: { bsonType: 'number', minimum: 1 },
         usageLimit: { bsonType: ['number', 'null'], minimum: 1 }, usedCount: money,
-        startDate: str, endDate: str, isActive: bool,
+        startDate: str, endDate: str, isActive: bool, categoryIds: strings,
       },
     },
     // Không vượt tổng suất; giảm % tối đa 100; ngày kết thúc không trước ngày bắt đầu.

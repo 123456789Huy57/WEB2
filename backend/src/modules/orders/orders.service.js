@@ -115,7 +115,7 @@ async function createOrder(req) {
       const now = new Date().toISOString();
       const priced = priceCart(items, await checkoutProducts(items.map(i => i.productId), session));
       if (priced.issues.length) throw new HttpError(409, 'CART_INVALID', 'Giỏ có sản phẩm cần sửa trước khi đặt.', priced.issues);
-      const discount = await vouchers.evaluate({ code: input.voucherCode, userId, subtotal: priced.subtotal, shippingFee: priced.shippingFee, session });
+      const discount = await vouchers.evaluate({ code: input.voucherCode, userId, lines: priced.lines, subtotal: priced.subtotal, shippingFee: priced.shippingFee, session });
       const id = `ord-${randomUUID()}`;
       for (const line of priced.lines) {
         await inventory.takeForOrder({ productId: line.productId, quantity: line.quantity, unit: line.product.unit, orderId: id, actorId: userId, session, now });

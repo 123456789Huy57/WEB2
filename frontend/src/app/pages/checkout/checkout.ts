@@ -63,12 +63,12 @@ export class Checkout {
 
   /** Mã đã lưu lên đầu; mã chưa đủ điều kiện vẫn hiện nhưng không chọn được */
   protected voucherOptions = computed(() => {
-    const sub = this.cart.subtotal(), saved = this.vs.saved(), ordered = this.orders.hasOrdered(this.auth.user());
+    const sub = this.cart.subtotal(), values = this.cart.values(), saved = this.vs.saved(), ordered = this.orders.hasOrdered(this.auth.user());
     const mine = new Map(this.vs.mine().map(v => [v.code, v]));
     const list = [...this.vs.all().map(v => ({ ...v, ...mine.get(v.code) })), ...[...mine.values()].filter(v => !this.vs.all().some(x => x.code === v.code))];
     return list
       .sort((a, b) => Number(saved.includes(b.code)) - Number(saved.includes(a.code)))
-      .map(v => { const r = this.vs.check(v, sub, ordered); return { ...v, ok: r.ok, why: r.msg }; });
+      .map(v => { const r = this.vs.check(v, sub, values, ordered); return { ...v, ok: r.ok, why: r.msg }; });
   });
 
   constructor() {

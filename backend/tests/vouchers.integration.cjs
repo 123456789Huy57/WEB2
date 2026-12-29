@@ -70,3 +70,89 @@ test('Tên máy chủ trong chuỗi kết nối', () => {
   assert.equal(hostOf('mongodb://127.0.0.1:27017/?replicaSet=rs0'), '127.0.0.1:27017');
   assert.equal(hostOf('mongodb://u:p%40x@a.net:1,b.net:2/db'), 'a.net:1,b.net:2');
 });
+
+const scope = require('../scripts/scope-vouchers');
+const scopeOnly = { VEGGIE10: ['vegetables'], FRESH20: ['vegetables'], FRUIT5: ['fruits'], PROTEIN20: ['meat', 'seafood'] };
+
+test('Voucher theo quầy', async t => {
+  await col('categories').insertMany(['vegetables', 'fruits', 'meat', 'seafood', 'beverages'].map(id => ({ _id: id, id, name: { vegetables: 'Rau - Củ', fruits: 'Trái cây' }[id] ?? id, slug: id, subcategories: [], active: true })));
+  await h.addProduct('bia', { category: 'beverages', price: 400000 });
+  await h.addProduct('rau', { category: 'vegetables', price: 50000 });
+  await h.addProduct('cam', { category: 'fruits', price: 90000 });
+  const reset = async () => { await col('vouchers').deleteMany({}); await col('vouchers').insertMany(samples.map(v => toVoucher(v, '2026-11-01T00:00:00.000Z'))); };
+  const quote = (c, voucherCode) => c.post('/api/checkout/quote', { voucherCode });
+  const put = async (c, items) => { for (const [productId, quantity] of Object.entries(items)) assert.equal((await c.post('/api/cart/items', { productId, quantity })).status, 200); };
+
+  await t.test('giỏ chỉ có bia: mã rau, trái cây, thịt cá đều bị từ chối khi báo giá và khi đặt đơn; kho và lượt mã không đổi', async () => {
+    await reset();
+    const c = await h.customer();
+    await put(c, { bia: 1 });
+    for (const code of Object.keys(scopeOnly)) {
+      const q = await quote(c, code);
+      assert.deepEqual([q.status, q.data.error?.code], [409, 'VOUCHER_NOT_APPLICABLE'], code);
+      const o = await h.checkout(c, { voucherCode: code });
+      assert.deepEqual([o.status, o.data.error?.code], [409, 'VOUCHER_NOT_APPLICABLE'], code);
+    }
+    assert.match((await quote(c, 'VEGGIE10')).data.error.message, /quầy Rau - Củ/);
+    assert.equal((await col('products').findOne({ id: 'bia' })).stock, 1000);
+    assert.equal(await col('voucherUsages').countDocuments({ userId: c.userId }), 0);
+    assert.ok([...(await all()).values()].every(v => v.usedCount === 0));
+    assert.equal((await quote(c, 'HEALTHY12')).data.discount, 40000, 'mã mọi quầy vẫn dùng được');
+  });
+  await t.test('giỏ trộn: chỉ giảm trên tiền món đúng quầy, đơn tối thiểu tính cả giỏ, mã tiền cố định không giảm quá tiền món được tính', async () => {
+    await reset();
+    const c = await h.customer();
+    await put(c, { bia: 1, rau: 1 });
+    assert.equal((await quote(c, 'VEGGIE10')).data.discount, 5000, '10% của 50.000, không phải của 450.000');
+    const { data: o } = await h.checkout(c, { voucherCode: 'VEGGIE10' });
+    assert.deepEqual([o.subtotal, o.productDiscount, o.total], [450000, 5000, 445000]);
+    await col('products').updateOne({ id: 'rau' }, { $set: { price: 12000 } });
+    await put(c, { bia: 1, rau: 1 });
+    assert.equal((await quote(c, 'FRESH20')).data.discount, 12000);
+    await put(c, { rau: 99 });
+    assert.equal((await quote(c, 'FRESH20')).data.discount, 20000);
+    await c.post('/api/users/me/orders/' + o.id + '/cancel');
+    assert.equal((await quote(c, 'VEGGIE10')).data.discount, 30000, 'trần giảm 30.000; hủy đơn thì hoàn lượt mã');
+    await col('products').updateOne({ id: 'rau' }, { $set: { price: 50000 } });
+  });
+  await t.test('mã cũ không có categoryIds vẫn áp dụng cho mọi món', async () => {
+    await reset();
+    await col('vouchers').updateOne({ code: 'VEGGIE10' }, { $unset: { categoryIds: '' } });
+    const c = await h.customer();
+    await put(c, { bia: 1 });
+    assert.equal((await quote(c, 'VEGGIE10')).data.discount, 30000);
+  });
+  await t.test('admin: chọn quầy, gỡ hết quầy bằng danh sách rỗng; quầy lạ và mã phí giao kèm quầy bị từ chối', async () => {
+    await reset();
+    const a = await h.admin(), url = '/api/admin/vouchers/v-005';
+    assert.deepEqual((await a.patch(url, { title: 'Đổi tên' })).data.categoryIds, ['vegetables'], 'không gửi thì giữ nguyên');
+    assert.deepEqual((await a.patch(url, { categoryIds: [] })).data.categoryIds, []);
+    const c = await h.customer();
+    await put(c, { bia: 1 });
+    assert.equal((await quote(c, 'VEGGIE10')).data.discount, 30000, 'đã gỡ quầy thì giảm cho mọi món');
+    assert.equal((await a.patch(url, { categoryIds: ['khong-co'] })).status, 400);
+    assert.equal((await a.patch('/api/admin/vouchers/v-006', { categoryIds: ['fruits'] })).status, 400);
+    await a.patch(url, { categoryIds: ['fruits'] });
+    assert.equal((await a.patch(url, { category: 'shipping' })).status, 400);
+    const made = await a.post('/api/admin/vouchers', { code: 'CAM5', title: 'Giảm cam', category: 'product', discountType: 'percent', discountValue: 5, startDate: '2026-01-01', endDate: '2099-12-31', categoryIds: ['fruits'] });
+    assert.deepEqual([made.status, made.data.categoryIds], [201, ['fruits']]);
+  });
+  await t.test('script: chỉ xem thì không ghi; ghi đúng 5 mã; mã admin đã đổi tên giữ nguyên; trả lại được', async () => {
+    const { CHANGES } = scope, file = path.join(dir, 'theo-quay.json');
+    const old = async () => {
+      await reset();
+      for (const c of CHANGES) await col('vouchers').updateOne({ code: c.code }, { $set: { title: c.title[0], description: c.description[0] }, $unset: { categoryIds: '' } });
+    };
+    await old();
+    assert.deepEqual(await scope.run({ log: quiet }), { found: 5, changed: 0 });
+    const before = await all();
+    assert.equal((await scope.run({ apply: true, file, log: quiet })).changed, 5);
+    const now = await all();
+    for (const v of samples) { const { updatedAt, createdAt, _id, ...x } = now.get(v.code); for (const k of ['title', 'description', 'categoryIds']) assert.deepEqual(x[k], v[k], `${v.code} ${k} phải giống dữ liệu mẫu mới`); }
+    assert.equal((await scope.run({ undo: file, apply: true, log: quiet })).changed, 5);
+    for (const [code, v] of await all()) { const { updatedAt: _a, ...x } = v, { updatedAt: _b, ...y } = before.get(code); assert.deepEqual(x, y, code); }
+    await old();
+    await col('vouchers').updateOne({ code: 'FRUIT5' }, { $set: { title: 'Trái cây cuối tuần' } });
+    assert.equal((await scope.run({ apply: true, file: path.join(dir, 'theo-quay-2.json'), log: quiet })).changed, 4);
+  });
+});

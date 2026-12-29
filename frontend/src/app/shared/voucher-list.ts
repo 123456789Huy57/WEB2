@@ -34,7 +34,8 @@ export class VoucherList {
   private toast = inject(ToastService);
 
   desc(v: Voucher): string {
-    return `${v.title}, đơn từ ${vnd(v.minOrderValue)}` + (v.maxDiscountValue ? `, tối đa ${vnd(v.maxDiscountValue)}` : '') + ` · hạn ${v.endDate.split('-').reverse().join('/')}`;
+    const aisles = this.vs.aisles(v), only = aisles && !v.title.includes(aisles) ? ` (chỉ món quầy ${aisles})` : '';
+    return `${v.title}${only}, đơn từ ${vnd(v.minOrderValue)}` + (v.maxDiscountValue ? `, tối đa ${vnd(v.maxDiscountValue)}` : '') + ` · hạn ${v.endDate.split('-').reverse().join('/')}`;
   }
   async toggle(code: string): Promise<void> {
     const r = await this.vs.toggleSave(code);

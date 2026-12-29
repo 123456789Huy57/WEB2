@@ -132,7 +132,7 @@ async function quote(req, body = {}) {
   v.object(body, ['voucherCode']);
   const cart = await view(req);
   if (cart.issues) throw new HttpError(409, 'CART_INVALID', 'Giỏ có sản phẩm cần sửa trước khi tiếp tục.', cart.issues);
-  const result = await vouchers.evaluate({ code: body.voucherCode, userId: req.session.userId, subtotal: cart.subtotal, shippingFee: cart.shippingFee });
+  const result = await vouchers.evaluate({ code: body.voucherCode, userId: req.session.userId, lines: cart.items, subtotal: cart.subtotal, shippingFee: cart.shippingFee });
   return { ...cart, ...totals(cart.subtotal, cart.shippingFee, result), voucherCode: result.voucher?.code || null };
 }
 

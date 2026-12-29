@@ -101,6 +101,12 @@ Không có biến môi trường mới, không cần chạy lại `db:setup`. Sa
 
 Lệnh chỉ đổi ngày kết thúc của mã mẫu đang bật và còn đúng ngày 31/12/2026, thành 31/03/2027.
 
+**Voucher theo quầy.** Trước đây giỏ chỉ có bia vẫn dùng được mã rau củ. Thứ tự:
+
+1. Backend mới phải chạy trước giao diện mới, vì backend cũ từ chối trường `categoryIds` khi admin lưu mã. Đẩy một lần lên `main` thì Render và Vercel cùng deploy và Vercel thường xong trước, nên cần tắt tự deploy của Vercel, chờ Render xong rồi mới deploy giao diện.
+2. Backend mới chạy rồi mà chưa chạy lệnh thì mã cũ vẫn giảm cho mọi món như trước. Chạy `npm run vouchers:scope` để xem, thêm `-- --apply` để ghi. Lệnh chọn quầy và sửa tên cho 5 mã mẫu còn đúng tên cũ: VEGGIE10, FRESH20, FRUIT5, PROTEIN20, HEALTHY12.
+3. Trả lại: `npm run vouchers:scope -- --undo <file>`, thêm `--apply` để ghi. Quay lui code mà không trả lại dữ liệu vẫn chạy được, vì bản cũ bỏ qua `categoryIds`.
+
 ## Lưu ý gói miễn phí
 
 - Render Free tắt máy chủ sau 15 phút không có truy cập; lượt đầu sau đó chờ khoảng nửa phút đến một phút. Trước buổi demo mở `/api/health` để đánh thức. Muốn luôn thức: tạo lịch gọi `https://<tên miền>/api/health` mỗi 10 phút trên cron-job.org hoặc UptimeRobot.

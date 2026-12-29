@@ -44,6 +44,8 @@ export class CartService {
   }));
   readonly lines = computed(() => (this.server()?.items ?? []).map(i => ({ p: this.products.get(i.productId) ?? fallback(i), qty: i.quantity })));
   readonly count = computed(() => this.lines().length);
+  /** Quầy và thành tiền từng dòng, để biết mã theo quầy có dùng được không */
+  readonly values = computed(() => (this.server()?.items ?? []).map(i => ({ category: this.products.get(i.productId)?.category ?? '', total: i.lineTotal })));
   readonly voucherCode = this.voucher.asReadonly();
   readonly subtotal = computed(() => this.server()?.subtotal ?? 0);
   readonly totals = computed(() => {

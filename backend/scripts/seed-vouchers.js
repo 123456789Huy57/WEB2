@@ -3,7 +3,7 @@ const path = require('node:path');
 const env = require('../src/config/env');
 const { connectDatabase, disconnectDatabase } = require('../src/config/database');
 
-// Voucher chỉ dành cho khách chưa có đơn; còn lại mọi khách đăng nhập. Xem docs/database-schema.md.
+// Voucher chỉ dành cho khách chưa có đơn; còn lại mọi khách đăng nhập. Xem docs/database.md.
 const NEW_CUSTOMER_CODES = ['WELCOME10', 'NEWUSER20'];
 
 function toVoucher(raw, now) {

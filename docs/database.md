@@ -109,10 +109,10 @@ Cấu trúc theo `public/data/vouchers.json` của frontend, thêm `audience`, `
   "minOrderValue": 100000, "maxDiscountValue": 50000,
   "audience": "new_customer", "perUserLimit": 1,
   "usageLimit": 1000, "usedCount": 0,
-  "startDate": "2026-01-01", "endDate": "2026-12-31", "isActive": true }
+  "startDate": "2026-01-01", "endDate": "2027-03-31", "isActive": true, "categoryIds": ["vegetables"] }
 ```
 
-`code` lưu chữ hoa, unique.
+`code` lưu chữ hoa, unique. `categoryIds` (thêm 29/12/2026, không bắt buộc): các quầy được giảm; thiếu hoặc rỗng là mọi quầy.
 
 Ba loại giới hạn, kết hợp được với nhau:
 

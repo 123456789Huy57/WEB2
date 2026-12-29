@@ -193,6 +193,8 @@ Trả về `items`, `page`, `pageSize`, `total` và `counts` (số đơn từng 
 
 **Voucher.** Ba lớp giới hạn: đối tượng (khách mới hay mọi khách), tổng lượt dùng, số lượt mỗi khách. Không vượt giới hạn kể cả khi nhiều người bấm cùng lúc.
 
+Từ 29/12/2026 voucher có thể chọn quầy (`categoryIds`, trống là mọi quầy). Mã theo quầy chỉ giảm trên tiền các món thuộc quầy đó, nên mã tiền cố định không giảm quá tiền các món này. Đơn tối thiểu vẫn tính trên tiền hàng cả giỏ. Giỏ không có món nào đúng quầy thì báo giá và đặt đơn trả `409 VOUCHER_NOT_APPLICABLE`. Mã giảm phí giao không đi cùng quầy. Admin gỡ quầy bằng cách gửi `categoryIds: []`; không gửi trường này thì giữ nguyên.
+
 **Sổ kho.** Mỗi lần bán, trả lại hay chỉnh tay ghi một dòng `inventoryMovements` trong cùng transaction với việc đổi tồn. `reasonCode` là `nhap_hang` (chỉ tăng), `hong`, `mat` (chỉ giảm), `kiem_ke` hoặc `khac`, không bắt buộc. Hàng có từ trước khi có sổ được chốt bằng một dòng "Mở sổ ngày ..." (`npm run inventory:open`), sau đó tổng sổ phải bằng tồn.
 
 **Database tự kiểm tra.** 19 collection có luật `$jsonSchema`, chặn dữ liệu sai như kho âm hay tổng tiền không khớp, kể cả khi code có lỗi. Chi tiết xem [database.md](database.md).

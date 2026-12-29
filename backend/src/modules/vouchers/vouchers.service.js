@@ -1,12 +1,14 @@
 // Voucher: kiểm tra điều kiện, tính giảm, tiêu/hoàn lượt trong transaction của đơn.
-// Ba lớp giới hạn (docs/database-schema.md): audience, usageLimit (tổng suất), perUserLimit (mỗi khách).
+// Ba lớp giới hạn (docs/database.md): audience, usageLimit (tổng suất), perUserLimit (mỗi khách).
+// Mã có categoryIds chỉ giảm tiền các món thuộc quầy đó; đơn tối thiểu vẫn tính trên cả giỏ.
 const { getDatabase } = require('../../config/database');
 const { HttpError } = require('../../lib/http-error');
-const { voucherDiscount } = require('../orders/pricing');
+const { voucherDiscount, eligibleSubtotal } = require('../orders/pricing');
 
 const vouchers = () => getDatabase().collection('vouchers');
 const usages = () => getDatabase().collection('voucherUsages');
 const orders = () => getDatabase().collection('orders');
+const categories = () => getDatabase().collection('categories');
 const fail = (code, message, status = 409) => { throw new HttpError(status, code, message); };
 
 // Ngày hiện tại theo giờ Việt Nam, dạng YYYY-MM-DD, để so với startDate/endDate.
@@ -18,8 +20,14 @@ const normalizeCode = code => {
 };
 const publicVoucher = ({ _id, ...v }) => v;
 
-// Kiểm tra voucher có dùng được cho người này và số tiền này không. Trả về voucher + số tiền giảm.
-async function evaluate({ code, userId, subtotal, shippingFee, session }) {
+const categoryNames = async (ids, session) => {
+  const found = new Map((await categories().find({ id: { $in: ids } }, { session, projection: { id: 1, name: 1 } }).toArray()).map(c => [c.id, c.name]));
+  return ids.map(id => found.get(id) ?? id).join(', ');
+};
+
+// Kiểm tra voucher có dùng được cho người này và giỏ này không. Trả về voucher + số tiền giảm.
+// `lines` là các dòng đã tính tiền của priceCart, dùng để biết món nào thuộc quầy được giảm.
+async function evaluate({ code, userId, lines, subtotal, shippingFee, session }) {
   const normalized = normalizeCode(code);
   if (!normalized) return { voucher: null, productDiscount: 0, shippingDiscount: 0 };
   if (!userId) fail('AUTH_REQUIRED', 'Đăng nhập để dùng mã giảm giá.', 401);
@@ -28,6 +36,10 @@ async function evaluate({ code, userId, subtotal, shippingFee, session }) {
   const today = todayVN();
   if (!voucher.isActive) fail('VOUCHER_INACTIVE', 'Mã giảm giá đã ngừng áp dụng.');
   if (today < voucher.startDate || today > voucher.endDate) fail('VOUCHER_EXPIRED', 'Mã giảm giá chưa bắt đầu hoặc đã hết hạn.');
+  const eligible = eligibleSubtotal(voucher, lines);
+  if (voucher.categoryIds?.length && !eligible) {
+    throw new HttpError(409, 'VOUCHER_NOT_APPLICABLE', `Mã ${voucher.code} chỉ giảm cho món thuộc quầy ${await categoryNames(voucher.categoryIds, session)}. Giỏ chưa có món nào thuộc quầy này.`, [{ categoryIds: voucher.categoryIds }]);
+  }
   if (subtotal < voucher.minOrderValue) {
     throw new HttpError(409, 'VOUCHER_MIN_ORDER', `Đơn cần tối thiểu ${voucher.minOrderValue.toLocaleString('vi-VN')}đ để dùng mã này.`, [{ minOrderValue: voucher.minOrderValue, subtotal }]);
   }
@@ -38,7 +50,7 @@ async function evaluate({ code, userId, subtotal, shippingFee, session }) {
     const placed = await orders().countDocuments({ userId, status: { $ne: 'cancelled' } }, { session, limit: 1 });
     if (placed) fail('VOUCHER_NEW_CUSTOMER_ONLY', 'Mã này chỉ dành cho khách đặt đơn đầu tiên.');
   }
-  return { voucher, ...voucherDiscount(voucher, subtotal, shippingFee) };
+  return { voucher, ...voucherDiscount(voucher, eligible, shippingFee) };
 }
 
 // Tiêu một lượt. Gọi trong transaction tạo đơn, sau evaluate().
@@ -106,8 +118,8 @@ async function unsave(userId, code) {
   return listMine(userId);
 }
 
-function voucherData(body, old) {
-  v.object(body, ['code', 'title', 'description', 'category', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscountValue', 'audience', 'perUserLimit', 'usageLimit', 'startDate', 'endDate', 'isActive']);
+async function voucherData(body, old) {
+  v.object(body, ['code', 'title', 'description', 'category', 'discountType', 'discountValue', 'minOrderValue', 'maxDiscountValue', 'audience', 'perUserLimit', 'usageLimit', 'startDate', 'endDate', 'isActive', 'categoryIds']);
   if (old && body.code !== undefined && normalizeCode(body.code) !== old.code) fail('VOUCHER_CODE_LOCKED', 'Không đổi mã sau khi tạo. Hãy tắt mã cũ và tạo mã mới.', 400);
   const x = { ...(old || { audience: 'all', perUserLimit: 1, usageLimit: null, usedCount: 0, minOrderValue: 0, maxDiscountValue: null, description: '', isActive: true }) };
   if (!old) { x.code = normalizeCode(body.code); if (!x.code) v.bad('Thiếu mã.'); x.id = `v-${x.code.toLowerCase()}`; }
@@ -122,6 +134,12 @@ function voucherData(body, old) {
   if (body.perUserLimit !== undefined) x.perUserLimit = v.number(body.perUserLimit, 'Lượt mỗi khách', 1, 1000, true);
   if (body.usageLimit !== undefined) x.usageLimit = body.usageLimit ? v.number(body.usageLimit, 'Tổng suất', 1, 10000000, true) : null;
   for (const k of ['startDate', 'endDate']) if (body[k] !== undefined) { if (typeof body[k] !== 'string' || !DATE.test(body[k])) v.bad('Ngày phải dạng YYYY-MM-DD.'); x[k] = body[k]; }
+  if (body.categoryIds !== undefined) {
+    x.categoryIds = [...new Set(v.strings(body.categoryIds, 'Quầy áp dụng', 50))];
+    const known = await categories().countDocuments({ id: { $in: x.categoryIds } });
+    if (known !== x.categoryIds.length) v.bad('Có quầy không tồn tại.');
+  }
+  if (x.categoryIds?.length && x.category === 'shipping') v.bad('Mã giảm phí giao áp dụng cho cả đơn, không chọn quầy được.');
   if (body.isActive !== undefined) x.isActive = v.boolean(body.isActive, 'isActive');
   for (const k of ['title', 'category', 'discountType', 'discountValue', 'startDate', 'endDate']) if (x[k] === undefined) v.bad(`Thiếu ${k}.`);
   if (x.discountType === 'percent' && x.discountValue > 100) v.bad('Giảm phần trăm tối đa 100.');
@@ -134,14 +152,14 @@ function voucherData(body, old) {
 
 const listAdmin = async () => (await vouchers().find({}).sort({ createdAt: -1, code: 1 }).toArray()).map(withRemaining);
 async function create(body) {
-  const x = voucherData(body);
+  const x = await voucherData(body);
   try { await vouchers().insertOne({ _id: x.id, ...x }); } catch (error) { if (error.code === 11000) fail('VOUCHER_EXISTS', 'Mã này đã tồn tại.'); throw error; }
   return withRemaining(x);
 }
 async function update(id, body) {
   const old = await vouchers().findOne({ id: v.id(id) });
   if (!old) fail('VOUCHER_NOT_FOUND', 'Không tìm thấy voucher.', 404);
-  const { _id, usedCount, ...patch } = voucherData(body, old);
+  const { _id, usedCount, ...patch } = await voucherData(body, old);
   // Không ghi đè usedCount: lượt dùng chỉ đổi qua đặt/hủy đơn.
   // Tổng suất mới phải còn ≥ số lượt đã dùng TẠI THỜI ĐIỂM GHI (khách có thể vừa dùng mã sau lúc đọc).
   const limitGuard = patch.usageLimit == null ? {} : { usedCount: { $lte: patch.usageLimit } };

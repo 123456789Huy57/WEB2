@@ -147,9 +147,10 @@ Chạy trong thư mục `backend`:
 | `npm run migrate:payments` | Chuyển khoản thiếu của đơn đã hủy sang cần hoàn tiền |
 | `npm run backfill:orders` | Thêm trường tìm kiếm cho đơn cũ |
 | `npm run vouchers:extend` | Gia hạn voucher mẫu hết hạn 31/12/2026 |
+| `npm run vouchers:scope` | Giới hạn 5 voucher mẫu theo đúng quầy ghi trong tên |
 | `npm run mail:inbox` | Xem email thử khi chưa cấu hình SMTP |
 
-Các lệnh `create:admin`, `inventory:open`, `migrate:payments`, `backfill:orders`, `vouchers:extend` mặc định chỉ xem. Muốn ghi thì thêm `-- --apply`.
+Các lệnh `create:admin`, `inventory:open`, `migrate:payments`, `backfill:orders`, `vouchers:extend`, `vouchers:scope` mặc định chỉ xem. Muốn ghi thì thêm `-- --apply`.
 
 Integration test tự tạo một database tạm và xóa sau khi chạy, không ảnh hưởng dữ liệu đang dùng.
 
@@ -160,6 +161,7 @@ Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm r
 **29/12/2026, vòng 3.** Sửa sau khi nộp bài, có AI hỗ trợ viết code, test và tài liệu. Không thêm biến môi trường. Thứ tự deploy xem [docs/deployment.md](docs/deployment.md) mục 7.
 
 - **Voucher hết hạn.** Mọi mã mẫu hết hạn ngày 31/12/2026. Có lệnh gia hạn, chỉ xem trước khi ghi và trả lại được. Khi không còn mã nào đang chạy, trang Ưu đãi nói rõ thay vì để trống. Form tạo mã không còn điền sẵn một ngày đã qua.
+- **Voucher theo quầy.** Trước đây giỏ chỉ có bia vẫn được giảm bằng mã rau củ, trái cây, thịt cá. Giờ server kiểm từng món trong giỏ khi báo giá và khi đặt đơn, chỉ giảm trên tiền món đúng quầy. Admin chọn quầy khi tạo mã.
 
 **25/12/2026, vòng 2.** Sửa cả backend và frontend, có AI hỗ trợ viết code và test. Không thêm biến môi trường. Thứ tự deploy và các script dữ liệu xem [docs/deployment.md](docs/deployment.md) mục 6.
 

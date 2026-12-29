@@ -22,6 +22,7 @@
     "fix:catalog": "node scripts/fix-catalog.js",
     "seed:vouchers": "node scripts/seed-vouchers.js",
     "vouchers:extend": "node scripts/extend-vouchers.js",
+    "vouchers:scope": "node scripts/scope-vouchers.js",
     "test:integration": "node --test tests/part-a.integration.cjs",
     "test:b": "node --test tests/part-b.integration.cjs",
     "test:c": "node --test tests/money.integration.cjs tests/orders.integration.cjs tests/demo.integration.cjs tests/inventory.integration.cjs tests/vouchers.integration.cjs",

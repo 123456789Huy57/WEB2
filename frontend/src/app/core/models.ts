@@ -24,6 +24,8 @@ export interface Voucher {
   audience?: 'all' | 'new_customer'; perUserLimit?: number; usageLimit?: number | null; usedCount?: number;
   /** Số suất còn lại; null = không giới hạn */
   remaining?: number | null; saved?: boolean; usedByMe?: number;
+  /** Chỉ giảm tiền các món thuộc quầy này; trống là mọi quầy */
+  categoryIds?: string[];
 }
 export interface RecipeLine { productId: string; ingredientId: string; quantity: number; unit: string; }
 export interface RecipeStep { title: string; description: string; durationMinutes?: number; tip?: string; }

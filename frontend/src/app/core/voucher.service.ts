@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { Voucher } from './models';
 import { vnd } from './storage';
 import { vnDay } from './vn-date';
+import { CartLineValue, eligibleTotal } from './voucher-rules';
 
 /**
  * Voucher lấy từ API. Kiểm tra ở đây chỉ để gợi ý trên giao diện;
@@ -40,19 +41,24 @@ export class VoucherService {
   }
   /** Mã chỉ dành cho khách chưa có đơn */
   isFirstOrderOnly(v: Voucher): boolean { return v.audience === 'new_customer'; }
-  check(v: Voucher | undefined, subtotal: number, hasOrdered = false): { ok: boolean; msg: string } {
+  /** Tên các quầy mã áp dụng; trống là mọi quầy */
+  aisles(v: Voucher): string {
+    return (v.categoryIds ?? []).map(id => this.data.categories().find(c => c.id === id)?.name ?? id).join(', ');
+  }
+  check(v: Voucher | undefined, subtotal: number, lines: readonly CartLineValue[], hasOrdered = false): { ok: boolean; msg: string } {
     if (!v || !v.isActive) return { ok: false, msg: 'Mã không tồn tại hoặc đã hết hạn' };
     const today = vnDay();
     if ((v.startDate && today < v.startDate) || (v.endDate && today > v.endDate)) return { ok: false, msg: `Mã ${v.code} đã hết hạn` };
     if (v.remaining === 0) return { ok: false, msg: `Mã ${v.code} đã hết lượt` };
     if (v.usedByMe && v.usedByMe >= (v.perUserLimit ?? 1)) return { ok: false, msg: `Bạn đã dùng mã ${v.code}` };
     if (hasOrdered && this.isFirstOrderOnly(v)) return { ok: false, msg: `Mã ${v.code} chỉ dùng cho đơn đầu tiên` };
+    if (v.categoryIds?.length && !eligibleTotal(v.categoryIds, lines)) return { ok: false, msg: `Chỉ giảm cho món quầy ${this.aisles(v)}` };
     if (subtotal < v.minOrderValue) return { ok: false, msg: `Cần thêm ${vnd(v.minOrderValue - subtotal)} để dùng mã ${v.code}` };
     return { ok: true, msg: '' };
   }
   /** Ước tính để hiển thị; số tiền thật do server tính */
-  discount(v: Voucher, subtotal: number, shipping: number): number {
-    const base = v.category === 'shipping' ? shipping : subtotal;
+  discount(v: Voucher, lines: readonly CartLineValue[], shipping: number): number {
+    const base = v.category === 'shipping' ? shipping : eligibleTotal(v.categoryIds, lines);
     const d = v.discountType === 'percent' ? Math.round((base * v.discountValue) / 100) : v.discountValue;
     return Math.max(0, Math.min(d, v.maxDiscountValue || d, base));
   }

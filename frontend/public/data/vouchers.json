@@ -19,7 +19,7 @@
   "id": "v-002",
   "code": "FRESH20",
   "title": "Giảm 20K rau củ",
-  "description": "Áp dụng cho đơn hàng từ 150.000đ.",
+  "description": "Giảm trên tiền các món quầy Rau - Củ, đơn từ 150.000đ.",
   "category": "product",
   "discountType": "fixed",
   "discountValue": 20000,
@@ -29,13 +29,14 @@
   "usedCount": 0,
   "startDate": "2026-01-01",
   "endDate": "2027-03-31",
-  "isActive": true
+  "isActive": true,
+  "categoryIds": ["vegetables"]
  },
  {
   "id": "v-003",
   "code": "HEALTHY12",
-  "title": "Giảm 12% meal planner",
-  "description": "Áp dụng cho đơn hàng từ 200.000đ.",
+  "title": "Giảm 12% tiền hàng",
+  "description": "Áp dụng cho mọi quầy, đơn từ 200.000đ.",
   "category": "product",
   "discountType": "percent",
   "discountValue": 12,
@@ -66,8 +67,8 @@
  {
   "id": "v-005",
   "code": "VEGGIE10",
-  "title": "Giảm 10% món chay",
-  "description": "Áp dụng cho đơn hàng từ 120.000đ.",
+  "title": "Giảm 10% quầy Rau - Củ",
+  "description": "Giảm trên tiền các món quầy Rau - Củ, đơn từ 120.000đ.",
   "category": "product",
   "discountType": "percent",
   "discountValue": 10,
@@ -77,7 +78,8 @@
   "usedCount": 0,
   "startDate": "2026-01-01",
   "endDate": "2027-03-31",
-  "isActive": true
+  "isActive": true,
+  "categoryIds": ["vegetables"]
  },
  {
   "id": "v-006",
@@ -99,7 +101,7 @@
   "id": "v-007",
   "code": "FRUIT5",
   "title": "Giảm 5% trái cây",
-  "description": "Áp dụng cho đơn từ 80.000đ.",
+  "description": "Giảm trên tiền các món quầy Trái cây, đơn từ 80.000đ.",
   "category": "product",
   "discountType": "percent",
   "discountValue": 5,
@@ -109,7 +111,8 @@
   "usedCount": 0,
   "startDate": "2026-01-01",
   "endDate": "2027-03-31",
-  "isActive": true
+  "isActive": true,
+  "categoryIds": ["fruits"]
  },
  {
   "id": "v-000008",
@@ -130,8 +133,8 @@
  {
   "id": "v-009",
   "code": "PROTEIN20",
-  "title": "Giảm 20% high protein",
-  "description": "Áp dụng cho đơn từ 200.000đ.",
+  "title": "Giảm 20% thịt, hải sản",
+  "description": "Giảm trên tiền các món quầy Thịt và Hải sản, đơn từ 200.000đ.",
   "category": "product",
   "discountType": "percent",
   "discountValue": 20,
@@ -141,7 +144,8 @@
   "usedCount": 0,
   "startDate": "2026-01-01",
   "endDate": "2027-03-31",
-  "isActive": true
+  "isActive": true,
+  "categoryIds": ["meat", "seafood"]
  },
  {
   "id": "v-010",
