@@ -191,6 +191,18 @@ Trả về `items`, `page`, `pageSize`, `total` và `counts` (số đơn từng 
 | Báo lại cùng giao dịch | Bỏ qua | `ALREADY_DONE` |
 | Không tìm ra đơn, nội dung có chữ `FM` kèm số | Lưu vào mục Tiền chưa khớp đơn | `NOT_FOUND`, hoặc `IGNORED` khi mã viết sai dạng |
 
+**Trả lời SePay.** Webhook trả lời theo việc đã ghi được khoản tiền hay chưa, không theo việc đơn đã đủ tiền hay chưa:
+
+| Trường hợp | HTTP | `success` | SePay làm gì |
+|---|---|---|---|
+| Mọi dòng trong bảng trên: tiền đã nằm trong `payments` hoặc `unmatchedTransfers`, hoặc không liên quan tới cửa hàng | 200 | `true` | Coi là xong, không gửi lại |
+| Sai hoặc thiếu khóa | 401 | `false` | Coi là lỗi |
+| Database lỗi, chưa ghi được | 500 | không có | Gửi lại nếu đã bật "Tự động gửi lại khi server trả lỗi", tối đa 8 lần trong khoảng 33 phút |
+
+Nguồn: [SePay, xử lý lỗi](https://developer.sepay.vn/en/sepay-webhooks/xu-ly-loi) và [bộ hướng dẫn sepay-skills](https://github.com/sepayvn/sepay-skills/blob/main/skills/sepay/references/webhook.md), đọc ngày 29/12/2026. Theo bộ hướng dẫn đó, nếu webhook bật "Dùng để xác thực thanh toán" thì SePay hiểu `success: true` là đơn đã được trả đủ và gắn nhãn Thành công, kể cả với khoản thiếu. Nhãn đó chỉ hiện ở SePay, còn FreshMart vẫn chặn xử lý đơn chưa đủ tiền. Trả `200` kèm `false` cho các ca này không làm SePay gửi lại, nhưng chỉ nên đổi khi nút đó đang bật. Test "Webhook trả lời SePay" trong `money.integration.cjs` giữ bảng này.
+
+Chưa có đối soát chủ động: nếu SePay thôi gửi lại mà server vẫn lỗi, phải đối chiếu sao kê rồi xác nhận tay.
+
 Đơn hủy khi đã nhận một phần tiền thì phần đó vào danh sách cần hoàn. Mọi luồng tiền đi qua một hàm `settleOrder`, chạy trong transaction.
 
 **Voucher.** Ba lớp giới hạn: đối tượng (khách mới hay mọi khách), tổng lượt dùng, số lượt mỗi khách. Không vượt giới hạn kể cả khi nhiều người bấm cùng lúc.

@@ -34,7 +34,7 @@ Các bước dưới chỉ cần làm một lần. Không đưa chuỗi kết n�
 
 `SESSION_SECRET` Render tự sinh. Khi chưa điền `PAYMENT_PROVIDER` hoặc chưa có TMN code, backend vẫn dùng cổng mock để demo. Muốn VNPay sandbox thật, đặt `PAYMENT_PROVIDER=vnpay`, thêm `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` và dùng đúng `BACKEND_URL` public để VNPay gọi IPN/return.
 
-Chuyển khoản QR (tự xác nhận): tạo webhook SePay "Có tiền vào", URL `https://<backend>/api/payments/sepay/webhook`, xác thực API Key. Trên Render điền `BANK_CODE`, `BANK_ACCOUNT`, `BANK_HOLDER`, `SEPAY_API_KEY` (trùng API Key ở SePay). Trong webhook, phần **bỏ qua nếu nội dung không có mã thanh toán** phải tắt; bật thì khoản khách ghi sai mã không tới server và mục Tiền chưa khớp đơn luôn trống. Đổi `paymentMethod` trong schema nên chạy `npm run db:setup` một lần với chuỗi Atlas của tài khoản quản trị.
+Chuyển khoản QR (tự xác nhận): tạo webhook SePay "Có tiền vào", URL `https://<backend>/api/payments/sepay/webhook`, xác thực API Key. Trên Render điền `BANK_CODE`, `BANK_ACCOUNT`, `BANK_HOLDER`, `SEPAY_API_KEY` (trùng API Key ở SePay). Trong webhook, phần **bỏ qua nếu nội dung không có mã thanh toán** phải tắt; bật thì khoản khách ghi sai mã không tới server và mục Tiền chưa khớp đơn luôn trống. Phần **tự động gửi lại khi server trả lỗi** phải bật; tắt thì một lần server lỗi là mất hẳn thông báo đó. Đổi `paymentMethod` trong schema nên chạy `npm run db:setup` một lần với chuỗi Atlas của tài khoản quản trị.
 
 3. Chờ deploy xong, mở `https://freshmart-api-j7f6.onrender.com/api/health` → thấy `"status":"ok"` và `"database":"connected"`.
    Nếu Render đặt tên khác (tên đã có người dùng), sửa hai dòng `destination` trong `frontend/vercel.json` cho đúng rồi commit.

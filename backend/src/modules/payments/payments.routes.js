@@ -49,7 +49,7 @@ router.get('/payments/mock/pay', (req, res) => {
 router.get('/payments/methods', (req, res) => res.json({ cod: true, vnpay: true, bank: env.bank.enabled }));
 
 // SePay gọi khi có tiền vào tài khoản. Trả 200 {success:true} cho mọi giao dịch hợp lệ (kể cả không phải của web)
-// để SePay không gửi lại mãi; chỉ sai khóa mới trả 401.
+// để SePay không gửi lại mãi. Sai khóa trả 401. Lỗi database thì để lọt ra thành 500: chưa ghi được tiền, SePay cần gửi lại.
 router.post('/payments/sepay/webhook', async (req, res) => {
   if (!service.sepayAuthorized(req.get('authorization'))) return res.status(401).json({ success: false });
   const r = await service.sepayWebhook(req.body ?? {});

@@ -310,3 +310,36 @@ test('Hàm kiểm tổng tiền bắt được lỗi cộng đôi', async () => 
   await col('payments').updateOne(base, { $set: { amount: T } });
   await checkMoney(sent);
 });
+
+test('Webhook trả lời SePay: đã ghi được khoản tiền thì 200 success, chưa ghi được thì 500 để SePay gửi lại', async () => {
+  const send = (body, key = 'test-sepay-key') => fetch(app.url('/api/payments/sepay/webhook'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Apikey ${key}` }, body: JSON.stringify(body),
+  }).then(async r => { const x = await r.json(); return [r.status, x.success, x.result]; });
+  const tx = (o, transferAmount, extra = {}) => ({ id: ++seq, transferType: 'in', transferAmount, content: `CT ${o.orderCode.replace(/-/g, '')}`, referenceCode: 'FT', ...extra });
+  const o = await bankOrder(), gone = await bankOrder(), hand = await bankOrder();
+  await cancel(gone); await confirm(hand);
+  // Bảng này là bảng trong docs/api.md, mục "Trả lời SePay".
+  const first = tx(o, 100000);
+  assert.deepEqual(await send(first, 'sai-khoa'), [401, false, undefined]);
+  assert.deepEqual(await send(first), [200, true, 'UNDERPAID']);
+  assert.deepEqual(await send(first), [200, true, 'ALREADY_DONE']);
+  assert.deepEqual(await send(tx(o, T)), [200, true, 'PAID']);
+  assert.deepEqual(await send(tx(o, T)), [200, true, 'REFUND_REQUIRED']);
+  assert.deepEqual(await send(tx(gone, T)), [200, true, 'REFUND_REQUIRED']);
+  assert.deepEqual(await send(tx(hand, T)), [200, true, 'ALREADY_PAID']);
+  assert.deepEqual(await send(tx(o, T, { content: 'FM20200101AAAAAAAA' })), [200, true, 'NOT_FOUND']);
+  assert.deepEqual(await send(tx(o, T, { content: 'tien an trua' })), [200, true, 'IGNORED']);
+  assert.deepEqual(await send(tx(o, T, { transferType: 'out' })), [200, true, 'IGNORED']);
+
+  // Database từ chối ghi: không được báo thành công, và gửi lại đúng khoản đó thì phải ghi được.
+  const late = await bankOrder(), notice = tx(late, T), database = app.db.getDatabase();
+  const [{ options }] = await database.listCollections({ name: 'payments' }).toArray();
+  const log = console.error; console.error = () => {};
+  try {
+    await database.command({ collMod: 'payments', validator: { khong_bao_gio_co: true } });
+    const [status, success] = await send(notice);
+    assert.equal(status, 500); assert.notEqual(success, true);
+  } finally { console.error = log; await database.command({ collMod: 'payments', validator: options.validator }); }
+  assert.equal(await col('payments').countDocuments({ txnRef: `SEPAY${notice.id}` }), 0);
+  assert.deepEqual(await send(notice), [200, true, 'PAID']);
+});
