@@ -10,6 +10,7 @@ import { ConfirmDialog } from './shared/confirm-dialog';
 import { PageSkeleton } from './shared/page-skeleton';
 import { ToastService } from './core/toast.service';
 import { DataService } from './core/data.service';
+import { SAME_DAY } from './core/delivery';
 
 @Component({
   selector: 'fm-root',
@@ -18,7 +19,7 @@ import { DataService } from './core/data.service';
     <div class="route-bar" [class.on]="navigating()" aria-hidden="true"></div>
     @if (!isAdmin()) {
       <!-- Server Render ngủ khi không có khách: đổi chữ ngay trên thanh này để trang bên dưới không bị đẩy xuống -->
-      <p class="notice" [class.wait]="data.waking()" role="status">{{ data.waking() ? 'Server đang khởi động, chờ khoảng một phút. Trang sẽ tự hiện khi sẵn sàng.' : 'Miễn phí giao cho đơn từ 300.000 đ · Đặt trước 16:00, nhận hàng trong 1–2 giờ' }}</p>
+      <p class="notice" [class.wait]="data.waking()" role="status">{{ data.waking() ? 'Server đang khởi động, chờ khoảng một phút. Trang sẽ tự hiện khi sẵn sàng.' : notice }}</p>
       <fm-header />
     }
     <main [class.opening]="!routed()">
@@ -47,6 +48,7 @@ import { DataService } from './core/data.service';
   `
 })
 export class App {
+  protected readonly notice = `Miễn phí giao cho đơn từ 300.000 đ · ${SAME_DAY}`;
   protected toast = inject(ToastService);
   protected data = inject(DataService);
   protected firstPath = location.pathname;

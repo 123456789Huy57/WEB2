@@ -175,6 +175,8 @@ Trả về `items`, `page`, `pageSize`, `total` và `counts` (số đơn từng 
 
 **Trạng thái đơn.** `pending → confirmed → preparing → shipping → delivered`. Admin hủy được (`cancelled`) ở mọi bước trước `delivered`. Khách tự hủy được khi đơn còn `pending` hoặc `confirmed`. Hủy đơn thì trả hàng về kho và trả lượt voucher, mỗi việc đúng một lần. Đơn đang giao mà không giao được cũng là hủy, nhưng admin phải ghi lý do và số thực trả lại kho của từng món, vì đồ tươi mang về có thể không bán lại được.
 
+**Giờ giao.** Bốn khung 9:00–11:00, 12:00–14:00, 16:00–18:00, 18:00–20:00, hôm nay hoặc ngày mai, đặt trước giờ bắt đầu ít nhất 1 giờ. Vì vậy đặt tới 17:00 vẫn còn khung trong ngày. Câu chữ trên web lấy từ `frontend/src/app/core/delivery.ts`, test đối chiếu với `delivery.js`. Chưa có lịch nghỉ lễ. Chưa kiểm địa chỉ ở server: trang thanh toán chỉ báo trước là ngoài nội thành thì cửa hàng hủy đơn và hoàn tiền.
+
 **Thanh toán trả trước.** Đơn VNPay giữ hàng 15 phút, đơn chuyển khoản giữ 30 phút. Quá hạn chưa trả tiền thì đơn tự hủy. Đơn COD chưa được xác nhận sau 48 giờ cũng tự hủy. Mỗi tài khoản có tối đa 10 đơn COD chờ xác nhận, quá thì trả `409 COD_LIMIT`. Đơn trả trước chưa thanh toán thì admin chưa xử lý được.
 
 **Chuyển khoản VietQR.** Nội dung chuyển khoản là mã đơn. Khi SePay báo có tiền:

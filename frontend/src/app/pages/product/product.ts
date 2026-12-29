@@ -14,6 +14,7 @@ import { ProductCard } from '../../shared/product-card';
 import { ImgFallbackDirective } from '../../shared/img-fallback.directive';
 import { ProductReviews } from '../../shared/product-reviews';
 import { Recommendation, RecommendationService } from '../../core/recommendation.service';
+import * as ship from '../../core/delivery';
 
 @Component({
   selector: 'fm-product',
@@ -23,6 +24,7 @@ import { Recommendation, RecommendationService } from '../../core/recommendation
   encapsulation: ViewEncapsulation.None
 })
 export class ProductPage {
+  protected readonly ship = ship;
   /** /san-pham/:id — nhận cả id (p-0021) lẫn slug */
   readonly id = input.required<string>();
   protected ps = inject(ProductService);

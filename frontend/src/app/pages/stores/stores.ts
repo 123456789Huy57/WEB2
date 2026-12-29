@@ -1,6 +1,7 @@
 import { Component, ViewEncapsulation, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DataService } from '../../core/data.service';
+import * as ship from '../../core/delivery';
 
 @Component({
   selector: 'fm-stores',
@@ -12,7 +13,7 @@ import { DataService } from '../../core/data.service';
       <section class="about-hero band" aria-labelledby="about-title">
         <div class="about-hero-copy">
           <h1 id="about-title" class="about-title">Tươi mỗi ngày,<br><em>ngon mỗi bữa</em></h1>
-          <p class="about-lead">FreshMart là siêu thị thực phẩm ở TP.HCM: rau củ, trái cây, thịt cá, sữa trứng và đồ khô, bán ở {{ storeCount() }} cửa hàng và trên website. Đơn online được soạn ở cửa hàng gần bạn rồi giao trong ngày.</p>
+          <p class="about-lead">FreshMart là siêu thị thực phẩm ở TP.HCM: rau củ, trái cây, thịt cá, sữa trứng và đồ khô, bán ở {{ storeCount() }} cửa hàng và trên website. Đơn online được soạn ở cửa hàng gần bạn rồi giao theo khung giờ bạn chọn.</p>
           <div class="about-actions">
             <a class="btn btn-ink" routerLink="/san-pham">Đi chợ online</a>
             <a class="about-text-link" routerLink="/he-thong-cua-hang">Tìm cửa hàng gần bạn</a>
@@ -28,7 +29,7 @@ import { DataService } from '../../core/data.service';
       <!-- Thông tin khách cần trước khi đặt, đặt ngay dưới phần mở đầu thay vì nằm cuối trang -->
       <section class="about-facts band" aria-label="Mua hàng ở FreshMart">
         <a class="about-fact" routerLink="/he-thong-cua-hang"><strong class="about-fact-num num">{{ storeCount() }}</strong><span>cửa hàng ở TP.HCM, mở {{ hours() }} mỗi ngày</span></a>
-        <div class="about-fact"><strong class="about-fact-num num">1–2 giờ</strong><span>giao nội thành cho đơn đặt trước 16:00</span></div>
+        <div class="about-fact"><strong class="about-fact-num num">Trong ngày</strong><span>nhận hàng ở nội thành cho đơn đặt trước {{ ship.SAME_DAY_UNTIL }}</span></div>
         <div class="about-fact"><strong class="about-fact-num num">300.000 đ</strong><span>trở lên được miễn phí giao</span></div>
         <div class="about-fact"><strong class="about-fact-num num">24 giờ</strong><span>để báo đổi trả hàng tươi không đúng mô tả</span></div>
       </section>
@@ -71,7 +72,7 @@ import { DataService } from '../../core/data.service';
           </li>
           <li class="about-journey-card">
             <div class="about-journey-image"><img src="/img/giao-hang.jpg" alt="Nhân viên FreshMart trao túi thực phẩm cho khách" width="1400" height="933" loading="lazy"><span class="num">03</span></div>
-            <p class="about-card-kicker">Trong 1–2 giờ</p><h3>Giao đến tận nhà</h3><p>Chọn khung giờ giao phù hợp khi thanh toán và theo dõi đơn bằng mã đơn hàng.</p>
+            <p class="about-card-kicker">{{ ship.SHORT }}</p><h3>Giao đến tận nhà</h3><p>Chọn khung giờ giao phù hợp khi thanh toán và theo dõi đơn bằng mã đơn hàng.</p>
           </li>
         </ol>
       </section>
@@ -128,7 +129,7 @@ import { DataService } from '../../core/data.service';
         <div class="about-bottom-image"><img src="/img/cut/tui-freshmart.webp" alt="Túi giấy FreshMart đựng rau củ và trái cây" width="800" height="1007" loading="lazy"></div>
         <div class="about-bottom-copy">
           <h2 class="about-heading">Bữa cơm nhà<br><em>bắt đầu từ đây</em></h2>
-          <p>Chọn nguyên liệu cho hôm nay, đặt trước 16:00 để nhận trong 1–2 giờ.</p>
+          <p>Chọn nguyên liệu cho hôm nay, đặt trước {{ ship.SAME_DAY_UNTIL }} để nhận trong ngày.</p>
           <a class="btn btn-ink" routerLink="/san-pham">Đi chợ ngay</a>
         </div>
       </section>
@@ -137,14 +138,15 @@ import { DataService } from '../../core/data.service';
 })
 export class Stores {
   protected data = inject(DataService);
+  protected readonly ship = ship;
   constructor() { void this.data.loadExtras(); }
   /** Số cửa hàng và giờ mở cửa lấy từ /api/stores, có giá trị dự phòng khi dữ liệu chưa tải xong */
   protected storeCount = computed(() => this.data.stores().length || 12);
   protected hours = computed(() => this.data.stores()[0]?.hours.replace(/\s/g, '') ?? '7:00–22:00');
   protected faqs = [
-    { q: 'FreshMart giao hàng trong bao lâu?', a: 'Đơn nội thành TP.HCM đặt trước 16:00 dự kiến được giao trong 1–2 giờ. Nếu đặt sau 16:00, bạn có thể chọn khung giao vào sáng hôm sau khi thanh toán.', link: { path: '/thong-tin/giao-hang', label: 'Chính sách giao hàng' } },
-    { q: 'Phí giao hàng được tính như thế nào?', a: 'Đơn hàng từ 300.000 đ được miễn phí giao. Với đơn thấp hơn, phí giao được tính theo khoảng cách; hệ thống đang tạm tính 20.000 đ khi đặt hàng.', link: { path: '/thong-tin/giao-hang', label: 'Chi tiết phí giao' } },
-    { q: 'Tôi có cần tạo tài khoản để đặt hàng không?', a: 'Không. Bạn có thể đặt hàng với tư cách khách và dùng mã đơn cùng số điện thoại để tra cứu trạng thái sau đó.', link: { path: '/tra-cuu-don', label: 'Tra cứu đơn hàng' } },
+    { q: 'FreshMart giao hàng trong bao lâu?', a: `Có bốn khung giờ: ${ship.SLOT_TIMES.join(', ')}. Bạn chọn khung khi thanh toán, đặt trước giờ bắt đầu ít nhất 1 giờ. Đặt trước ${ship.SAME_DAY_UNTIL} thì còn khung trong ngày, đặt sau thì nhận từ hôm sau. FreshMart chỉ giao ${ship.AREA}.`, link: { path: '/thong-tin/giao-hang', label: 'Chính sách giao hàng' } },
+    { q: 'Phí giao hàng được tính như thế nào?', a: 'Đơn hàng từ 300.000 đ được miễn phí giao. Đơn thấp hơn thì phí giao là 20.000 đ.', link: { path: '/thong-tin/giao-hang', label: 'Chi tiết phí giao' } },
+    { q: 'Tôi có cần tạo tài khoản để đặt hàng không?', a: 'Có. Bạn xem hàng và thêm vào giỏ không cần tài khoản, tới bước đặt hàng thì đăng nhập. Giỏ hàng vẫn được giữ. Đơn đã đặt xem ở trang Tài khoản.', link: { path: '/dang-nhap', label: 'Đăng nhập hoặc tạo tài khoản' } },
     { q: 'Làm sao để biết sản phẩm có nguồn gốc rõ ràng?', a: 'Thông tin xuất xứ được ghi trên trang chi tiết sản phẩm khi nhà cung cấp có dữ liệu. Nếu sản phẩm chưa ghi, bạn có thể hỏi cửa hàng qua số điện thoại ở trang Hệ thống cửa hàng.', link: { path: '/he-thong-cua-hang', label: 'Hệ thống cửa hàng' } },
     { q: 'Nếu sản phẩm nhận được không đúng mô tả thì sao?', a: 'Bạn có thể yêu cầu đổi hoặc hoàn tiền theo chính sách của FreshMart. Với hàng tươi sống, vui lòng phản hồi trong vòng 24 giờ kể từ khi nhận hàng.', link: { path: '/thong-tin/doi-tra', label: 'Chính sách đổi trả' } },
     { q: 'Meal Planner hoạt động như thế nào?', a: 'Chọn nguyên liệu bạn đang có, thiết lập khẩu vị và các tiêu chí món ăn. Meal Planner sẽ gợi ý công thức, hiển thị nguyên liệu còn thiếu và giúp bạn thêm chúng vào giỏ hàng.', link: { path: '/meal-planner', label: 'Thử Meal Planner' } }

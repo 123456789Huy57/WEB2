@@ -16,7 +16,7 @@
   </video>
   <div class="hs-copy">
     <h2 id="hs-title">Rau củ, trái cây<br>tươi mỗi sáng</h2>
-    <p>Đặt trước 16:00, giao trong 1–2 giờ ở nội thành TP.HCM.</p>
+    <p><span class="nowrap">{{ ship.SHORT }}.</span> <span class="nowrap">Giao {{ ship.AREA }}.</span></p>
     <a class="btn" routerLink="/san-pham">Đi chợ ngay</a>
   </div>
 </section>
@@ -27,8 +27,8 @@
     <img src="/img/cut/dua-hau-2.webp" alt="" width="640" height="640" fetchpriority="high" draggable="false">
   </div>
   <div class="hero-copy">
-    <h2 class="hero-h" id="hero-title"><span class="nowrap">Đi chợ liền tay,</span><br><span class="nowrap">giao ngay trước tối</span></h2>
-    <p class="lead" fmReveal="1">Rau củ, trái cây, thịt cá chọn lọc mỗi sáng cho bữa cơm nhà ở TP.HCM. Đặt trước 16:00, có hàng trong <span class="nowrap">1–2 giờ</span>.</p>
+    <h2 class="hero-h" id="hero-title"><span class="nowrap">Đi chợ liền tay,</span><br><span class="nowrap">nhận trong ngày</span></h2>
+    <p class="lead" fmReveal="1">Rau củ, trái cây, thịt cá chọn lọc mỗi sáng cho bữa cơm nhà ở TP.HCM. {{ ship.SAME_DAY }}.</p>
     <div class="hero-cta" fmReveal="2">
       <a class="btn btn-ink" routerLink="/san-pham">Đi chợ ngay</a>
       <a class="link" routerLink="/" fragment="bang-gia">Xem bảng giá sáng nay</a>
@@ -116,9 +116,9 @@
         <li class="spoke" [style.--i]="i"><svg viewBox="0 0 48 48"><use [attr.href]="'#ic-' + f"/></svg></li>
       }
     </ul>
-    <svg class="ring-text" viewBox="0 0 500 500" role="img" aria-label="Chọn lọc mỗi sáng. Tính tiền theo cân thực tế. Đổi trả trong 7 ngày.">
+    <svg class="ring-text" viewBox="0 0 500 500" role="img" aria-label="Chọn lọc mỗi sáng. Tính tiền theo cân thực tế. Đổi trả trong 7 ngày, hàng tươi 24 giờ.">
       <defs><path id="ring-path" d="M250,50 a200,200 0 1,1 0,400 a200,200 0 1,1 0,-400"/></defs>
-      <text><textPath href="#ring-path" textLength="1240" lengthAdjust="spacing">CHỌN LỌC MỖI SÁNG • TÍNH TIỀN THEO CÂN THỰC TẾ • ĐỔI TRẢ TRONG 7 NGÀY •</textPath></text>
+      <text><textPath href="#ring-path" textLength="1240" lengthAdjust="spacing">CHỌN LỌC MỖI SÁNG • TÍNH THEO CÂN THỰC TẾ • ĐỔI TRẢ 7 NGÀY, HÀNG TƯƠI 24 GIỜ •</textPath></text>
     </svg>
     <h2 class="ring-title" id="h-ring"><span>Tươi từ chợ</span><span class="ring-mid">đến</span><span>bữa cơm nhà</span></h2>
   </div>
@@ -210,19 +210,19 @@
       <div class="sign" role="listitem">
         <div class="sign-face">
           <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="21" r="13"/><path d="M20 13v8l5 4M16 4h8"/></svg>
-          <dl><dt class="num">1–2 giờ</dt><dd>Nội thành TP.HCM cho đơn đặt trước 16:00. Tỉnh lân cận 1–2 ngày.</dd></dl>
+          <dl><dt class="num">Trong ngày</dt><dd>Cho đơn đặt trước {{ ship.SAME_DAY_UNTIL }}, theo khung giờ bạn chọn. Giao {{ ship.AREA }}.</dd></dl>
         </div>
       </div>
       <div class="sign" role="listitem">
         <div class="sign-face">
           <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 11h20v16H3zM23 16h8l6 6v5H23z"/><circle cx="10" cy="29" r="3"/><circle cx="30" cy="29" r="3"/></svg>
-          <dl><dt class="num">0 đ</dt><dd>Phí giao hàng cho đơn từ 300.000 đ trong nội thành, dưới mức này phí sẽ được tính theo khoảng cách.</dd></dl>
+          <dl><dt class="num">0 đ</dt><dd>Phí giao hàng cho đơn từ 300.000 đ trong nội thành, dưới mức này phí là 20.000 đ.</dd></dl>
         </div>
       </div>
       <div class="sign" role="listitem">
         <div class="sign-face">
           <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 15h18a8 8 0 0 1 0 16H14"/><path d="M14 9 8 15l6 6"/></svg>
-          <dl><dt class="num">7 ngày</dt><dd>Đổi trả hàng còn nguyên tem nhãn, hoàn tiền 100% trong 3–5 ngày làm việc.</dd></dl>
+          <dl><dt class="num">7 ngày</dt><dd>Đổi trả hàng còn nguyên tem nhãn, hàng tươi báo trong 24 giờ. Hoàn tiền 100% trong 3–5 ngày làm việc.</dd></dl>
         </div>
       </div>
     </div>

@@ -7,6 +7,7 @@ import { RevealDirective } from '../../shared/reveal.directive';
 import { ImgFallbackDirective } from '../../shared/img-fallback.directive';
 import { AisleCarousel } from './aisle-carousel';
 import { KitchenMatch } from './kitchen-match';
+import * as ship from '../../core/delivery';
 
 type GroupKey = 'rau-cu' | 'trai-cay' | 'thit-ca';
 /** Bảng giá sáng nay: mỗi quầy chọn vài mặt hàng: [mã sản phẩm, tên gọn, ghi chú cân/quy cách, ảnh đã tách nền trong public/img/cut/bang-gia] */
@@ -25,6 +26,7 @@ const BOARD: Record<GroupKey, [string, string, string, string][]> = {
 })
 export class Home implements AfterViewInit {
   protected ps = inject(ProductService);
+  protected readonly ship = ship;
 
   protected groups: { key: GroupKey; label: string }[] = [{ key: 'rau-cu', label: 'Rau, củ' }, { key: 'trai-cay', label: 'Trái cây' }, { key: 'thit-ca', label: 'Thịt, cá, trứng' }];
   protected group = signal<GroupKey>('rau-cu');
@@ -34,9 +36,9 @@ export class Home implements AfterViewInit {
   protected ringFood = ['tomato', 'leaf', 'lime', 'carrot', 'dots', 'cucumber', 'chili', 'orange', 'corn', 'mushroom',
     'melon', 'leaf', 'eggplant', 'lime', 'tomato', 'dots', 'carrot', 'orange', 'cucumber', 'chili'];
   /** Dải chữ chạy cuối khu Bảng giá (lặp 2 lần cho đủ dài trên màn hình rộng) */
-  protected boardMarquee = [...Array(2)].flatMap(() => ['Hàng canh tác an toàn', 'Giá tốt mỗi ngày', 'Giao nhanh 1–2 giờ (TP.HCM)', 'Đổi trả dễ dàng trong 7 ngày']);
+  protected boardMarquee = [...Array(2)].flatMap(() => ['Hàng canh tác an toàn', 'Giá tốt mỗi ngày', ship.SHORT, 'Đổi trả trong 7 ngày, hàng tươi 24 giờ']);
   protected marquee = [
-    'Rau củ tươi mỗi sáng', 'Giao 1–2 giờ nội thành', 'Sản phẩm chất lượng và đạt chuẩn', '12 cửa hàng tại TP.HCM', 'Meal Planner', 'Ưu đãi hấp dẫn'
+    'Rau củ tươi mỗi sáng', `Giao ${ship.AREA}`, 'Sản phẩm chất lượng và đạt chuẩn', '12 cửa hàng tại TP.HCM', 'Meal Planner', 'Ưu đãi hấp dẫn'
   ];
 
   protected today = (() => {

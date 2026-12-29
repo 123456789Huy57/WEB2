@@ -8,6 +8,7 @@ import { Product } from '../../core/models';
 import { SortKey, defaultSort, viewProducts } from '../../core/catalog-view';
 import { knownWords, matchingAisle } from '../../core/search';
 import { ProductCard } from '../../shared/product-card';
+import { AREA, SHORT } from '../../core/delivery';
 
 /** Nhớ số sản phẩm đã mở và bộ lọc của từng danh sách, để bấm "quay lại" từ trang sản phẩm thì về đúng chỗ đang xem. */
 type ViewState = { limit: number; price: string; sale: boolean; inStock: boolean; sort: SortKey | null };
@@ -81,7 +82,7 @@ export class Catalog {
   protected title = computed(() => this.mua() ? 'Món bạn đã mua' : this.sub() ? this.subName() : this.cat() ? this.ps.catName(this.cat()) : this.q() ? `Kết quả cho “${this.q()}”` : 'Tất cả quầy');
   protected crumb = computed(() => this.mua() ? 'Món đã mua' : this.cat() ? this.ps.catName(this.cat()) : this.q() ? 'Tìm kiếm' : 'Tất cả quầy');
   protected subName = computed(() => this.cat()?.subcategories.find(s => s.id === this.sub())?.name ?? '');
-  protected desc = computed(() => this.mua() ? 'Món bạn mua nhiều lần đứng trước. Giá và tồn kho là của hôm nay.' : this.cat()?.description ?? (this.q() ? `Tìm trong ${this.ps.all().length} sản phẩm theo tên, quầy và thương hiệu.` : `${this.ps.all().length} sản phẩm tươi và khô, giao trong 1–2 giờ ở nội thành TP.HCM.`));
+  protected desc = computed(() => this.mua() ? 'Món bạn mua nhiều lần đứng trước. Giá và tồn kho là của hôm nay.' : this.cat()?.description ?? (this.q() ? `Tìm trong ${this.ps.all().length} sản phẩm theo tên, quầy và thương hiệu.` : `${this.ps.all().length} sản phẩm tươi và khô. ${SHORT}, giao ${AREA}.`));
 
   private view = computed(() => viewProducts(this.ps.all(), {
     q: this.q(), category: this.cat()?.id, sub: this.sub() || undefined, price: this.price(), sale: this.sale(), inStock: this.inStock(), sort: this.sort()

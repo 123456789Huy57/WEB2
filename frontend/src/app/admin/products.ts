@@ -161,7 +161,7 @@ export class AdminProducts {
       nutrition: Object.fromEntries((['energy_kcal', 'protein', 'fat', 'carbohydrates', 'sugars', 'fiber', 'salt'] as const).filter(key => v[key] !== null).map(key => [key, v[key]!])),
       price: v.price, sale_price: v.sale_price, unit: v.unit, stock: v.stock, image_url: v.image_url.trim() || (old?.image_url ?? ''),
       img: v.image_url.trim() && v.image_url !== old?.image_url ? undefined : old?.img,
-      description: v.description.trim() || `${v.name.trim()} chọn lọc, giao nhanh trong ngày.`, active: v.active
+      description: v.description.trim() || `${v.name.trim()} chọn lọc.`, active: v.active
     } as Product;
     this.saving.set(true);
     try {

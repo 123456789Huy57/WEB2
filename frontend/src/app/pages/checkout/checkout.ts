@@ -7,6 +7,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CartService } from '../../core/cart.service';
 import { ProductService } from '../../core/product.service';
 import { VoucherService } from '../../core/voucher.service';
+import { AREA_NOTE } from '../../core/delivery';
 import { AuthService, apiMessage } from '../../core/auth.service';
 import { OrderService, PAYMENT_LABEL } from '../../core/order.service';
 import { ToastService } from '../../core/toast.service';
@@ -32,6 +33,7 @@ export class Checkout {
   protected ps = inject(ProductService);
   protected auth = inject(AuthService);
   protected vs = inject(VoucherService);
+  protected readonly areaNote = AREA_NOTE;
   protected orders = inject(OrderService);
   private toast = inject(ToastService);
   private router = inject(Router);

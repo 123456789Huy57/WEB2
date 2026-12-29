@@ -46,9 +46,9 @@
           @else { <span class="off">Tạm hết hàng</span> }
         </p>
         <dl class="pd-facts">
-          <div><dt>Giao hàng</dt><dd>1–2 giờ nội thành TP.HCM, miễn phí cho đơn từ 300.000 đ</dd></div>
+          <div><dt>Giao hàng</dt><dd>{{ ship.SAME_DAY }}. Giao {{ ship.AREA }}, miễn phí cho đơn từ 300.000 đ</dd></div>
           @if (p.origin) { <div><dt>Xuất xứ</dt><dd>{{ p.origin }}</dd></div> }
-          <div><dt>Đổi trả</dt><dd>Trong 7 ngày nếu hàng không đúng mô tả</dd></div>
+          <div><dt>Đổi trả</dt><dd>Trong 7 ngày nếu hàng không đúng mô tả, hàng tươi báo trong 24 giờ</dd></div>
         </dl>
         @if (d(); as d) {
           <div class="pd-desc"><h2 class="f-h">Mô tả</h2>

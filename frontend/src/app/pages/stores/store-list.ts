@@ -1,5 +1,6 @@
 import { Component, ViewEncapsulation, computed, inject, signal } from '@angular/core';
 import { DataService } from '../../core/data.service';
+import { AREA } from '../../core/delivery';
 import { norm } from '../../core/storage';
 
 /** Danh sách cửa hàng FreshMart ở TP.HCM, tìm theo quận hoặc tên đường.
@@ -36,7 +37,7 @@ import { norm } from '../../core/storage';
           </li>
         } @empty {
           @if (data.stores().length) {
-            <li class="empty"><p class="h3">Chưa có cửa hàng ở khu vực này.</p><p class="muted">Đơn online vẫn giao toàn TP.HCM trong 1–2 giờ.</p></li>
+            <li class="empty"><p class="h3">Chưa có cửa hàng ở khu vực này.</p><p class="muted">Đơn online vẫn giao {{ area }}.</p></li>
           } @else {
             <li class="empty"><p class="muted">Đang tải danh sách cửa hàng…</p></li>
           }
@@ -47,6 +48,7 @@ import { norm } from '../../core/storage';
 })
 export class StoreList {
   protected data = inject(DataService);
+  protected readonly area = AREA;
   constructor() { void this.data.loadExtras(); }
   protected q = signal('');
   protected open = (() => { const h = new Date().getHours(); return h >= 7 && h < 22; })();
