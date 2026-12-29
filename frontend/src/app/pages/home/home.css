@@ -121,7 +121,7 @@ fm-home > .sec { padding-block: var(--sec-y); }
 .board-head { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: clamp(12px, 2.4svh, 32px); }
 .board-head p { margin-top: clamp(4px, 1svh, 10px); }
 .board-head .tabs { justify-content: center; gap: 10px; margin-top: clamp(8px, 1.6svh, 20px); }
-.board-sec .tab { background: transparent; color: var(--forest); box-shadow: inset 0 0 0 1.5px var(--forest); border-radius: 6px; padding: 0 22px; }
+.board-sec .tab { background: transparent; color: var(--forest-hover); /* xanh thường trên nền này chỉ đạt 4,3:1 */ box-shadow: inset 0 0 0 1.5px var(--forest); border-radius: 6px; padding: 0 22px; }
 .board-sec .tab:hover { background: rgb(28 110 85 / .1); }
 .board-sec .tab[aria-selected="true"] { background: var(--forest); color: var(--cream); }
 .board { position: relative; z-index: 1; list-style: none; max-width: 1320px; margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
