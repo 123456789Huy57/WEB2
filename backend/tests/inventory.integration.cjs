@@ -85,3 +85,20 @@ test('Số tồn bị sửa thẳng trong database: báo lệch, không gộp v�
   const r = await check();
   assert.deepEqual([r.mismatched.map(p => [p.id, p.stock - p.ledger]), r.notOpened], [[['p-a', 9], ['p-moi', 9]], []]);
 });
+
+test('Lúc trừ kho mà tồn không đủ: báo hết hàng, tồn giữ nguyên, không ghi sổ', async () => {
+  // Gọi thẳng bước trừ kho, bỏ qua bước kiểm giỏ đứng trước: đây là lớp cuối giữ cho hai đơn cùng lúc không lấy quá số còn lại.
+  await app.addProduct('p-con-3', { stock: 3 });
+  const take = (orderId, quantity) => {
+    const session = app.db.getMongoClient().startSession();
+    return session.withTransaction(() => takeForOrder({ productId: 'p-con-3', quantity, unit: 'Hộp', orderId, actorId: 'u-thu', session, now: new Date().toISOString() })).finally(() => session.endSession());
+  };
+  const stock = async () => (await col('products').findOne({ id: 'p-con-3' })).stock;
+  await assert.rejects(take('ord-qua', 4), error => error.status === 409 && error.code === 'OUT_OF_STOCK' && error.details[0].available === 3);
+  assert.equal(await stock(), 3);
+  assert.equal(await col('inventoryMovements').countDocuments({ orderId: 'ord-qua' }), 0);
+  const both = await Promise.allSettled([take('ord-a', 2), take('ord-b', 2)]);
+  assert.deepEqual(both.map(r => r.status).sort(), ['fulfilled', 'rejected']);
+  assert.equal(both.find(r => r.status === 'rejected').reason.code, 'OUT_OF_STOCK');
+  assert.equal(await stock(), 1);
+});
