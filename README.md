@@ -133,7 +133,7 @@ Chạy trong thư mục `backend`:
 | `npm run dev` | Chạy API, tự khởi động lại khi sửa code |
 | `npm start` | Chạy API ở chế độ production |
 | `npm test` | Unit test, không cần database |
-| `npm run test:integration` | Integration test phần tài khoản và sản phẩm |
+| `npm run test:integration` | Integration test phần tài khoản, phiên đăng nhập và sản phẩm |
 | `npm run test:b` | Integration test giỏ, đơn, thanh toán, kho, voucher |
 | `npm run test:c` | Integration test đối soát tiền, quản trị đơn, tài khoản demo, sổ kho, voucher |
 | `npm run check:db` | Kiểm tra kết nối database và in lý do nếu lỗi |
@@ -163,6 +163,7 @@ Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm r
 - **Voucher hết hạn.** Mọi mã mẫu hết hạn ngày 31/12/2026. Có lệnh gia hạn, chỉ xem trước khi ghi và trả lại được. Khi không còn mã nào đang chạy, trang Ưu đãi nói rõ thay vì để trống. Form tạo mã không còn điền sẵn một ngày đã qua.
 - **Voucher theo quầy.** Trước đây giỏ chỉ có bia vẫn được giảm bằng mã rau củ, trái cây, thịt cá. Giờ server kiểm từng món trong giỏ khi báo giá và khi đặt đơn, chỉ giảm trên tiền món đúng quầy. Admin chọn quầy khi tạo mã.
 - **Giờ giao.** Web từng hứa giao trong 1–2 giờ, trong khi server chỉ có bốn khung: đặt lúc 11:15 thì sớm nhất là 16:00. Giờ mọi trang ghi "Đặt trước 17:00, nhận trong ngày theo khung giờ bạn chọn", lấy từ một file và có test đối chiếu với khung giờ của server. Cũng sửa các câu sai khác: ví MoMo, đặt hàng không cần tài khoản, giao tỉnh lân cận, phí theo khoảng cách. Chưa có lịch nghỉ lễ và server chưa kiểm địa chỉ có nằm trong nội thành hay không.
+- **Phiên đăng nhập.** Bấm đăng xuất đúng lúc một tab khác đang sửa giỏ thì phiên vừa xóa bị ghi lại, cookie cũ vẫn đăng nhập được. Đã sửa. Lỗi này lộ ra khi tìm nguyên nhân test tích hợp lúc xanh lúc đỏ; test đó giờ chạy 45 lượt liền đều xanh.
 
 **25/12/2026, vòng 2.** Sửa cả backend và frontend, có AI hỗ trợ viết code và test. Không thêm biến môi trường. Thứ tự deploy và các script dữ liệu xem [docs/deployment.md](docs/deployment.md) mục 6.
 

@@ -163,11 +163,21 @@ test('Part A through real HTTP, cookies and an isolated MongoDB database', async
     const known = await guest.request('POST', '/api/auth/forgot-password', { email: account.email });
     assert.equal(known.status, 202); assert.deepEqual(known.data, unknown.data);
     assert.equal(known.data.delivery, 'outbox');
+    // API trả lời trước rồi mới ghi thư (để không lộ email nào có tài khoản), nên phải chờ đúng thư mới, không đọc thư cũ.
+    const readMails = new Set();
     const readToken = async () => {
-      const names = (await fs.readdir(process.env.MAIL_OUTBOX_DIR)).sort();
-      const mail = JSON.parse(await fs.readFile(path.join(process.env.MAIL_OUTBOX_DIR, names.at(-1)), 'utf8'));
-      assert.equal(mail.to, 'customer@example.com');
-      return new URL(mail.text.match(/https?:\/\/[^\s]+/)[0]).searchParams.get('token');
+      for (let tries = 0; tries < 150; tries++) {
+        const fresh = (await fs.readdir(process.env.MAIL_OUTBOX_DIR).catch(() => [])).find(name => !readMails.has(name));
+        let mail = null;
+        try { mail = fresh && JSON.parse(await fs.readFile(path.join(process.env.MAIL_OUTBOX_DIR, fresh), 'utf8')); } catch { /* đang ghi dở */ }
+        if (mail) {
+          readMails.add(fresh);
+          assert.equal(mail.to, 'customer@example.com');
+          return new URL(mail.text.match(/https?:\/\/[^\s]+/)[0]).searchParams.get('token');
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      assert.fail('Chờ 3 giây mà chưa có thư mới');
     };
     const expired = await readToken();
     const stored = await db.getDatabase().collection('users').findOne({ id: user.id });

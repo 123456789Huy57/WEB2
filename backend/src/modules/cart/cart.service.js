@@ -34,7 +34,11 @@ async function withCart(req, fn) {
   locks.set(key, tail);
   await previous;
   try {
-    try { await promisify(req.session.reload).call(req.session); } catch { /* session mới chưa lưu: dùng bản đang có */ }
+    try { await promisify(req.session.reload).call(req.session); } catch {
+      // Phiên đã đăng nhập mà đọc lại không thấy: vừa đăng xuất ở tab khác. Lưu tiếp thì phiên đó sống lại.
+      if (req.session.userId) throw new HttpError(401, 'AUTH_REQUIRED', 'Phiên đăng nhập vừa kết thúc. Đăng nhập lại để tiếp tục.');
+      // Khách mới, phiên chưa lưu lần nào: dùng bản đang có.
+    }
     const result = await fn();
     await promisify(req.session.save).call(req.session);
     return result;
