@@ -20,7 +20,7 @@ Database `freshmart`. Quy ước chung: ID là chuỗi, tiền là số nguyên 
 | `inventoryMovements` | B | Mới | Lịch sử tăng/giảm tồn kho |
 | `savedVouchers` | B | Mới (đã chốt làm) | Voucher khách đã lưu |
 | `recipes` | Meal Planner | Mới | Công thức món ăn (66 món) |
-| `ingredients` | Meal Planner | Mới | Nguyên liệu (75 loại) |
+| `ingredients` | Meal Planner | Mới | Nguyên liệu (83 loại) |
 | `ingredientProducts` | Meal Planner | Mới | Nguyên liệu nào mua bằng sản phẩm nào |
 | `stores` | Chung | Mới | Danh sách cửa hàng |
 | `recipeCooks` | Meal Planner | Mới | Lượt "nấu" món, dùng cho tab Cộng đồng |
@@ -97,7 +97,7 @@ Trường thêm ngày 25/12/2026, đều không bắt buộc nên đơn cũ vẫ
 - `idempotencyKey`, `requestHash` phục vụ chống đặt trùng; không trả ra API.
 - Đọc đơn cũ luôn dùng snapshot, không tính lại từ `products`.
 
-Index: `{id:1}` unique; `{orderCode:1}` unique; `{userId:1, idempotencyKey:1}` unique; `{userId:1, createdAt:-1}` (lịch sử của khách); `{status:1, createdAt:-1}` (admin lọc trạng thái); `{createdAt:-1}` (dashboard); `{createdAt:-1, id:-1}` (danh sách đơn, sang trang không lặp).
+Index: `{id:1}` unique; `{orderCode:1}` unique; `{userId:1, idempotencyKey:1}` unique; `{userId:1, createdAt:-1}` (lịch sử của khách); `{status:1, createdAt:-1}` (admin lọc trạng thái); `{createdAt:-1}` (dashboard); `{createdAt:-1, id:-1}` (danh sách đơn, sang trang không lặp); `{paymentMethod:1, paymentStatus:1, status:1, paymentDueAt:1}` (quét đơn quá hạn); `{'items.productId':1, status:1}` (chặn đổi đơn vị khi còn đơn mở).
 
 ## vouchers
 
@@ -183,7 +183,7 @@ Chỉ tạo được khi khách có đơn `delivered` chứa sản phẩm. `prod
   "responseCode": "00", "transactionNo": "", "paidAt": "ISO", "createdAt": "ISO" }
 ```
 
-Mỗi lần bấm thanh toán là một giao dịch mới (`txnRef` unique). Kết quả chỉ được ghi một lần (cập nhật có điều kiện `status: pending`). Đơn bị hủy trong lúc khách đang trả tiền thì giao dịch chuyển `refund_required` để admin hoàn tiền. Index: `{txnRef:1}` unique; `{orderId:1, createdAt:-1}`.
+Mỗi lần bấm thanh toán là một giao dịch mới (`txnRef` unique). Kết quả chỉ được ghi một lần (cập nhật có điều kiện `status: pending`). Đơn bị hủy trong lúc khách đang trả tiền thì giao dịch chuyển `refund_required` để admin hoàn tiền. Index: `{txnRef:1}` unique; `{orderId:1, createdAt:-1}`; `{status:1, updatedAt:-1}` (danh sách cần hoàn).
 
 Ý nghĩa `responseCode` với chuyển khoản:
 
@@ -210,8 +210,8 @@ Chỉ lưu khoản có chữ `FM` kèm số, và chỉ lưu đoạn mã đó, kh
 ## products — phần liên quan tới B
 
 - `stock` là số (có thể 0.5 với hàng Kg); chỉ `inventory service` được đổi, luôn qua cập nhật có điều kiện `stock >= quantity`.
-- `sold_count` tăng khi đơn `delivered` (quy ước đề xuất, cần Đồng xác nhận).
-- Thêm index `{stock:1}` để tìm hàng tồn thấp.
+- `sold_count` tăng khi đơn `delivered`.
+- Index: `{id:1}` unique; `{slug:1}` unique; `{stock:1}` để tìm hàng tồn thấp.
 
 ## Luật kiểm tra trong MongoDB
 
@@ -233,20 +233,24 @@ Một lệnh làm 3 việc: tạo collection và gắn luật kiểm tra, tạo 
 
 ## Dữ liệu khởi tạo (seed)
 
-| Dữ liệu | Hiện trạng | Cần làm |
+`npm run db:setup` nhập các file trong `frontend/public/data` vào MongoDB, chỉ thêm dòng còn thiếu. Giao diện đọc mọi thứ qua API, không đọc các file này.
+
+| Dữ liệu | Số dòng trong file | Lệnh riêng |
 |---|---|---|
-| Sản phẩm, danh mục | `npm run seed:catalog` | Đã có |
-| Admin | `npm run create:admin` (bản thật), `npm run seed:admin` (máy dev) | Đã có |
-| Voucher | Còn trong `frontend/public/data/vouchers.json` | Viết `seed-vouchers.js`, nhập vào `vouchers` |
-| Tồn kho ban đầu | Sản phẩm mới `stock=0` | Nhập qua API điều chỉnh kho khi có; tạm thời seed số liệu thử |
-| Công thức, nguyên liệu, ánh xạ, cửa hàng | `npm run db:setup` | Đã nhập vào MongoDB; frontend còn đọc JSON, sẽ chuyển sang API |
+| Sản phẩm | 232, trong đó 227 đang bán. Tồn kho là số thử | `npm run seed:catalog` |
+| Danh mục | 13 | `npm run seed:catalog` |
+| Voucher | 10 | `npm run seed:vouchers` |
+| Công thức | 66 | |
+| Nguyên liệu, ánh xạ sang sản phẩm | 83 và 83 | |
+| Cửa hàng | 12 | |
+| Bài mẫu Cộng đồng | 8 | |
+| Tài khoản quản trị | không có trong file | `npm run create:admin` (bản thật), `npm run seed:admin` (máy dev) |
+
+Sản phẩm admin tạo mới có `stock=0`, nhập hàng ở trang Tồn kho.
 
 ## Đã chốt
 
 1. Làm `savedVouchers` trong MVP.
 2. Voucher có 3 lớp giới hạn: `audience`, `usageLimit` (tổng suất), `perUserLimit` (mỗi khách).
 3. `sold_count` tăng khi đơn chuyển sang `delivered`; hủy đơn đã giao không xảy ra vì `delivered` là trạng thái cuối.
-
-## Cần Đồng xác nhận khi làm API
-
-Hủy đơn có dùng voucher thì hoàn lượt: giảm `usedCount` và xóa bản ghi `voucherUsages` trong cùng transaction với hoàn kho.
+4. Hủy đơn có dùng voucher thì hoàn lượt: giảm `usedCount` và xóa bản ghi `voucherUsages` trong cùng transaction với hoàn kho (`release` trong `vouchers.service.js`).

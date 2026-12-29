@@ -166,6 +166,9 @@ Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm r
 - **Phiên đăng nhập.** Bấm đăng xuất đúng lúc một tab khác đang sửa giỏ thì phiên vừa xóa bị ghi lại, cookie cũ vẫn đăng nhập được. Đã sửa. Lỗi này lộ ra khi tìm nguyên nhân test tích hợp lúc xanh lúc đỏ; test đó giờ chạy 45 lượt liền đều xanh.
 - **Tìm theo tên món ăn.** "lạc rang", "thịt nạc xay", "thịt bò xào" trước đây ra 0 món. Giờ web tìm phần nguyên liệu và ghi rõ đang hiện kết quả cho từ nào. Chỉ hiểu một danh sách từ ngắn (rang, xào, kho, nạc), nên "đồ nấu lẩu" vẫn chưa ra.
 - **Trang Tổng quan** tách "Giá trị đơn đặt" và "Đã thu". Trước đây ô "Doanh thu" cộng cả đơn chưa trả tiền.
+- **Tài liệu:** quy tắc nối tới test, sơ đồ xử lý đơn vẽ lại theo code, sửa số sai trong docs/database.md.
+
+Chưa có: trả hàng sau khi giao, đối soát chủ động với SePay, lịch nghỉ lễ, số đo trên khách thật.
 
 **25/12/2026, vòng 2.** Sửa cả backend và frontend, có AI hỗ trợ viết code và test. Không thêm biến môi trường. Thứ tự deploy và các script dữ liệu xem [docs/deployment.md](docs/deployment.md) mục 6.
 
@@ -202,6 +205,9 @@ Chưa thử với người dùng thật.
 |---|---|
 | [docs/api.md](docs/api.md) | Danh sách API, quy ước và quy tắc nghiệp vụ |
 | [docs/database.md](docs/database.md) | 21 collection, thuộc tính, quan hệ, [ERD](docs/erd.png) |
+| [docs/quy-tac-dat-hang.md](docs/quy-tac-dat-hang.md) | 10 quy tắc đặt hàng và chuyển khoản, mỗi quy tắc nối tới code và test |
+| [docs/so-do-xu-ly-don.md](docs/so-do-xu-ly-don.md) | Sơ đồ trạng thái đơn và đối soát chuyển khoản |
+| [docs/quyet-dinh.md](docs/quyet-dinh.md) | Quyết định thiết kế, phương án khác, cái giá |
 | [docs/deployment.md](docs/deployment.md) | Triển khai lên Vercel, Render, MongoDB Atlas |
 | [docs/design-system.md](docs/design-system.md) | Màu, chữ, khoảng cách và quy tắc giao diện |
 | [backend/README.md](backend/README.md) | Cấu trúc và quy ước code backend |
