@@ -234,3 +234,30 @@ test('Đơn trả qua cổng giả lập được đánh dấu ở trang quản 
   assert.equal((await admin.get(`/api/admin/orders/${o.id}`)).data.mockPayment, true);
   assert.equal((await admin.get(`/api/admin/orders?q=${o.orderCode}`)).data.items[0].mockPayment, true);
 });
+
+test('Tổng quan tách giá trị đơn đặt và đã thu: đơn chưa trả, đã giao, đã hủy, cổng giả lập, trả hôm nay cho đơn đặt tuần trước', async () => {
+  const who = await app.admin(), read = async () => (await who.get('/api/admin/dashboard')).data;
+  await app.addProduct('p-tien', { price: 300000 }); // từ 300.000 đ thì miễn phí giao, tổng đơn bằng đúng giá món
+  const a = await read(), c = await app.customer();
+  const change = (from, to) => Object.fromEntries(['revenue', 'collected', 'collected7Days', 'collectedMock7Days'].map(k => [k, to[k] - from[k]]));
+  await app.placeOrder(c, { 'p-tien': 1 });
+  const b = await read();
+  assert.deepEqual(change(a, b), { revenue: 300000, collected: 0, collected7Days: 0, collectedMock7Days: 0 }, 'COD chưa giao thì chưa thu');
+
+  const old = await app.placeOrder(c, { 'p-tien': 1 });
+  await app.col('orders').updateOne({ id: old.id }, { $set: { createdAt: new Date(Date.now() - 8 * 86400000).toISOString() } });
+  await app.advance(who, old, 'delivered');
+  const d = await read();
+  assert.deepEqual(change(b, d), { revenue: 300000, collected: 300000, collected7Days: 300000, collectedMock7Days: 0 });
+  assert.equal(d.last7Days.reduce((s, x) => s + x.revenue, 0), b.last7Days.reduce((s, x) => s + x.revenue, 0), 'đơn đặt 8 ngày trước không nằm trong giá trị đặt 7 ngày');
+
+  const v = await app.placeOrder(c, { 'p-tien': 1 }, { paymentMethod: 'vnpay' });
+  const { payUrl } = (await c.post(`/api/users/me/orders/${v.id}/payments`)).data;
+  const page = await (await fetch(payUrl.replace(/^https?:\/\/[^/]+/, app.url('')))).text();
+  const ok = page.match(/class="ok" href="([^"]+)"/)[1].replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n));
+  await fetch(ok.replace(/^https?:\/\/[^/]+/, app.url('')), { redirect: 'manual' });
+  const e = await read();
+  assert.deepEqual(change(d, e), { revenue: 300000, collected: 300000, collected7Days: 300000, collectedMock7Days: 300000 }, 'tiền qua cổng giả lập được tách ra');
+  assert.equal((await app.step(who, v, 'cancelled', 'pending')).status, 200);
+  assert.deepEqual(change(d, await read()), { revenue: 0, collected: 0, collected7Days: 0, collectedMock7Days: 0 }, 'đơn hủy không tính ở đâu cả');
+});

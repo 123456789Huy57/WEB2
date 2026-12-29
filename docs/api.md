@@ -165,7 +165,7 @@ Trả về `items`, `page`, `pageSize`, `total` và `counts` (số đơn từng 
 | PATCH | `/admin/community/posts/:id` | Admin | Ẩn hoặc hiện bài vi phạm |
 | POST | `/newsletter/subscribe`, `/newsletter/unsubscribe` | Công khai | Đăng ký, hủy nhận ưu đãi qua email |
 | GET | `/newsletter/subscribers` | Admin | Danh sách email đăng ký |
-| GET | `/admin/dashboard` | Admin | Doanh thu, đơn theo trạng thái, 7 ngày gần nhất, bán chạy, sắp hết hàng, lý do hủy 30 ngày gần nhất |
+| GET | `/admin/dashboard` | Admin | Giá trị đơn đặt (`revenue`, gồm cả đơn chưa trả tiền), đã thu (`collected`, `collected7Days` theo ngày tiền về, `collectedMock7Days` là phần qua cổng giả lập), đơn theo trạng thái, 7 ngày gần nhất, bán chạy, sắp hết hàng, lý do hủy 30 ngày gần nhất |
 
 ## Quy tắc nghiệp vụ
 

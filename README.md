@@ -21,7 +21,7 @@ Website đi chợ online kèm **Meal Planner**: chọn những nguyên liệu đ
 
 **Quản trị**
 - Đơn cần xử lý xếp theo giờ phải giao; tìm, lọc trên toàn bộ đơn; giao không được thì ghi lý do và số hàng trả lại kho.
-- Bảng tổng quan doanh thu, đơn hàng, sản phẩm bán chạy, sắp hết hàng và luật mua kèm.
+- Bảng tổng quan giá trị đơn đặt, tiền đã thu, đơn hàng, sản phẩm bán chạy, sắp hết hàng và luật mua kèm.
 - Quản lý sản phẩm, danh mục, tồn kho, đơn hàng, voucher, khách hàng, đánh giá và bài viết cộng đồng.
 - Xác nhận chuyển khoản bằng tay, gán khoản tiền ghi sai mã vào đúng đơn, theo dõi các khoản cần hoàn.
 - Sổ kho từng sản phẩm: bán, trả lại, nhập, hỏng, mất; đối chiếu tồn với sổ.
@@ -165,6 +165,7 @@ Chạy trong thư mục `frontend`: `npm start` để chạy giao diện, `npm r
 - **Giờ giao.** Web từng hứa giao trong 1–2 giờ, trong khi server chỉ có bốn khung: đặt lúc 11:15 thì sớm nhất là 16:00. Giờ mọi trang ghi "Đặt trước 17:00, nhận trong ngày theo khung giờ bạn chọn", lấy từ một file và có test đối chiếu với khung giờ của server. Cũng sửa các câu sai khác: ví MoMo, đặt hàng không cần tài khoản, giao tỉnh lân cận, phí theo khoảng cách. Chưa có lịch nghỉ lễ và server chưa kiểm địa chỉ có nằm trong nội thành hay không.
 - **Phiên đăng nhập.** Bấm đăng xuất đúng lúc một tab khác đang sửa giỏ thì phiên vừa xóa bị ghi lại, cookie cũ vẫn đăng nhập được. Đã sửa. Lỗi này lộ ra khi tìm nguyên nhân test tích hợp lúc xanh lúc đỏ; test đó giờ chạy 45 lượt liền đều xanh.
 - **Tìm theo tên món ăn.** "lạc rang", "thịt nạc xay", "thịt bò xào" trước đây ra 0 món. Giờ web tìm phần nguyên liệu và ghi rõ đang hiện kết quả cho từ nào. Chỉ hiểu một danh sách từ ngắn (rang, xào, kho, nạc), nên "đồ nấu lẩu" vẫn chưa ra.
+- **Trang Tổng quan** tách "Giá trị đơn đặt" và "Đã thu". Trước đây ô "Doanh thu" cộng cả đơn chưa trả tiền.
 
 **25/12/2026, vòng 2.** Sửa cả backend và frontend, có AI hỗ trợ viết code và test. Không thêm biến môi trường. Thứ tự deploy và các script dữ liệu xem [docs/deployment.md](docs/deployment.md) mục 6.
 

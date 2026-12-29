@@ -9,7 +9,9 @@ import { CancelReason, OrderStatus, Product } from '../core/models';
 import { VndPipe } from '../shared/vnd.pipe';
 
 interface DashboardData {
-  revenue: number; collected: number; orders: number; averageOrderValue: number;
+  revenue: number; collected: number;
+  /** Theo ngày tiền về. Backend trước ngày 29/12/2026 chưa trả hai số này */
+  collected7Days?: number; collectedMock7Days?: number; orders: number; averageOrderValue: number;
   statusCounts: Partial<Record<OrderStatus, number>>;
   last7Days: { date: string; revenue: number; orders: number }[];
   topProducts: { productId: string; name: string; unit: string; qty: number; revenue: number }[];
@@ -30,17 +32,21 @@ interface RulesData {
   selector: 'fm-admin-dashboard',
   imports: [DatePipe, DecimalPipe, RouterLink, VndPipe],
   template: `
-    <div class="adm-head"><div><h1 class="h2">Tổng quan</h1><p>Tính trên toàn bộ đơn hàng. Đơn đã hủy không tính doanh thu; đã thu {{ (d()?.collected ?? 0) | vnd }} từ đơn đã thanh toán.</p></div></div>
+    <div class="adm-head"><div><h1 class="h2">Tổng quan</h1><p>Giá trị đơn đặt gồm cả đơn chưa trả tiền. Đã thu chỉ tính đơn đã thanh toán. Cả hai đều bỏ đơn đã hủy.</p></div></div>
     <dl class="stats">
-      <div class="card stat"><dt>Doanh thu 7 ngày</dt><dd class="num">{{ revenue7() | vnd }}</dd><dd class="sub">Tổng từ trước tới nay {{ revenueAll() | vnd }}</dd></div>
-      <div class="card stat"><dt>Đơn hàng</dt><dd class="num">{{ totalOrders() }}</dd><dd class="sub">{{ count('pending') }} đơn chờ xác nhận</dd></div>
-      <div class="card stat"><dt>Giá trị đơn trung bình</dt><dd class="num">{{ aov() | vnd }}</dd><dd class="sub">{{ d()?.activeProducts ?? ps.all().length }} sản phẩm đang bán</dd></div>
-      <div class="card stat"><dt>Khách hàng</dt><dd class="num">{{ customers() }}</dd><dd class="sub">{{ lowStock().length }} sản phẩm sắp hết hàng</dd></div>
+      <div class="card stat"><dt>Giá trị đơn đặt, 7 ngày</dt><dd class="num">{{ revenue7() | vnd }}</dd><dd class="sub">Tổng từ trước tới nay {{ revenueAll() | vnd }}</dd></div>
+      @if (d()?.collected7Days !== undefined) {
+        <div class="card stat"><dt>Đã thu, 7 ngày</dt><dd class="num">{{ d()!.collected7Days! | vnd }}</dd><dd class="sub">@if (d()!.collectedMock7Days) { Gồm {{ d()!.collectedMock7Days! | vnd }} qua cổng giả lập, không phải tiền thật. }Tổng từ trước tới nay {{ d()!.collected | vnd }}</dd></div>
+      } @else {
+        <div class="card stat"><dt>Đã thu, từ trước tới nay</dt><dd class="num">{{ (d()?.collected ?? 0) | vnd }}</dd><dd class="sub">Đơn đã thanh toán</dd></div>
+      }
+      <div class="card stat"><dt>Đơn hàng</dt><dd class="num">{{ totalOrders() }}</dd><dd class="sub">{{ count('pending') }} đơn chờ xác nhận, trung bình {{ aov() | vnd }} mỗi đơn chưa hủy</dd></div>
+      <div class="card stat"><dt>Khách hàng</dt><dd class="num">{{ customers() }}</dd><dd class="sub">{{ d()?.activeProducts ?? ps.all().length }} sản phẩm đang bán, {{ lowStock().length }} sắp hết hàng</dd></div>
     </dl>
     <div class="grid-2">
       <section class="card" aria-labelledby="h-rev">
-        <h2 class="h3" id="h-rev">Doanh thu 7 ngày gần nhất</h2>
-        <div class="bars" role="img" [attr.aria-label]="'Doanh thu theo ngày: ' + chartLabel()">
+        <h2 class="h3" id="h-rev">Giá trị đơn đặt 7 ngày gần nhất</h2>
+        <div class="bars" role="img" [attr.aria-label]="'Giá trị đơn đặt theo ngày: ' + chartLabel()">
           @for (d of days(); track d.key; let last = $last) {
             <div class="bar" [class.today]="last"><b class="num">{{ d.short }}</b><i [style.height.%]="d.pct"></i><span>{{ d.label }}</span></div>
           }
@@ -75,7 +81,7 @@ interface RulesData {
       <section class="card" aria-labelledby="h-top">
         <h2 class="h3" id="h-top">Bán chạy theo đơn</h2>
         <div class="tbl-wrap" tabindex="0"><table class="tbl">
-          <thead><tr><th>Sản phẩm</th><th class="r">Đã bán</th><th class="r">Doanh thu</th></tr></thead>
+          <thead><tr><th>Sản phẩm</th><th class="r">Đã bán</th><th class="r">Tiền hàng</th></tr></thead>
           <tbody>
             @for (t of top(); track t.name) {
               <tr><td class="nm">{{ t.name }}</td><td class="r num">{{ t.qty }}</td><td class="r num">{{ t.rev | vnd }}</td></tr>

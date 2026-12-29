@@ -1,5 +1,7 @@
-// Số liệu tổng quan cho admin. Doanh thu = tổng tiền các đơn không bị hủy (giống quy ước trên giao diện);
-// "đã thu" = đơn COD đã giao (paymentStatus = paid). Mọi con số tính bằng aggregation trong MongoDB.
+// Số liệu tổng quan cho admin. Mọi con số tính bằng aggregation trong MongoDB.
+//   revenue     giá trị đơn đặt: tổng tiền các đơn không bị hủy, kể cả đơn chưa trả tiền
+//   collected   đã thu: các đơn trong đó đã thanh toán (COD thu lúc giao, trả trước thu lúc tiền về)
+//   collected7Days xếp theo ngày tiền về (paidAt), không theo ngày đặt. Phần trả qua cổng giả lập tách ở collectedMock7Days.
 const router = require('express').Router();
 const { getDatabase } = require('../../config/database');
 const { requireAuth, requireAdmin } = require('../../middleware/auth');
@@ -14,7 +16,7 @@ router.get('/admin/dashboard', requireAuth, requireAdmin, async (req, res) => {
   const days = [...Array(7)].map((_, i) => vnDay(Date.now() - (6 - i) * 86400000));
   const since = new Date(Date.parse(`${days[0]}T00:00:00+07:00`)).toISOString();
   const live = { status: { $ne: 'cancelled' } };
-  const [money, byStatus, byDay, top, recent, customers, lowStock, activeProducts, cancelReasons] = await Promise.all([
+  const [money, byStatus, byDay, top, recent, customers, lowStock, activeProducts, cancelReasons, paidWeek] = await Promise.all([
     orders.aggregate([{ $match: live }, { $group: { _id: null, revenue: { $sum: '$total' }, count: { $sum: 1 }, collected: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$total', 0] } } } }]).toArray(),
     orders.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]).toArray(),
     orders.aggregate([
@@ -35,11 +37,16 @@ router.get('/admin/dashboard', requireAuth, requireAdmin, async (req, res) => {
       { $match: { status: 'cancelled', updatedAt: { $gte: new Date(Date.now() - 30 * 86400000).toISOString() } } },
       { $group: { _id: { $ifNull: ['$cancellation.reason', null] }, n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } },
     ]).toArray(),
+    orders.aggregate([
+      { $match: { ...live, paymentStatus: 'paid', paidAt: { $gte: since } } },
+      { $lookup: { from: 'payments', localField: 'id', foreignField: 'orderId', as: 'mock', pipeline: [{ $match: { provider: 'mock', status: 'paid' } }, { $limit: 1 }, { $project: { _id: 1 } }] } },
+      { $group: { _id: null, all: { $sum: '$total' }, mock: { $sum: { $cond: [{ $gt: [{ $size: '$mock' }, 0] }, '$total', 0] } } } },
+    ]).toArray(),
   ]);
   const m = money[0] || { revenue: 0, count: 0, collected: 0 };
   const perDay = new Map(byDay.map(d => [d._id, d]));
   res.json({
-    revenue: m.revenue, collected: m.collected, orders: m.count, averageOrderValue: m.count ? Math.round(m.revenue / m.count) : 0,
+    revenue: m.revenue, collected: m.collected, collected7Days: paidWeek[0]?.all ?? 0, collectedMock7Days: paidWeek[0]?.mock ?? 0, orders: m.count, averageOrderValue: m.count ? Math.round(m.revenue / m.count) : 0,
     statusCounts: Object.fromEntries(byStatus.map(s => [s._id, s.n])),
     last7Days: days.map(date => ({ date, revenue: perDay.get(date)?.revenue || 0, orders: perDay.get(date)?.orders || 0 })),
     topProducts: top.map(t => ({ productId: t._id, name: t.name, unit: t.unit, qty: t.qty, revenue: t.revenue })),
