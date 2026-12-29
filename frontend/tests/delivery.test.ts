@@ -24,10 +24,14 @@ test('lời hứa "đặt trước 17:00, nhận trong ngày" đúng với khung
 test('không trang nào còn hứa kiểu cũ; chữ tĩnh trong index.html khớp câu chung', () => {
   const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(f => /\.(ts|html)$/.test(f));
   assert.ok(files.length > 50);
-  const old = /1\s*[–-]\s*2\s*(giờ|ngày)|trước 16:00|toàn TP\.HCM|Tỉnh lân cận|khoảng cách giao|theo khoảng cách|Ví MoMo|không cần (tạo )?tài khoản\./i;
+  const old = /1\s*[–-]\s*2\s*(giờ|ngày)|trước 16:00|toàn TP\.HCM|Tỉnh lân cận|khoảng cách giao|theo khoảng cách|Ví MoMo|trước (bữa )?tối|giao ngay|không cần (tạo )?tài khoản\./i;
   for (const f of files) { const hit = old.exec(readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8')); assert.equal(hit?.[0], undefined, f); }
   const index = readFileSync(new URL('index.html', src), 'utf8');
   assert.ok(index.includes(SAME_DAY));
   assert.equal(index.split(SHORT).length - 1, 3, 'mô tả trang, thanh trên cùng và khung chờ');
   assert.ok(index.includes(AREA));
+  // Tiêu đề tab: chữ tĩnh lúc mở và tiêu đề của route trang chủ phải là một câu.
+  const title = /<title>(.+)<\/title>/.exec(index)![1];
+  assert.match(title, /nhận trong ngày$/);
+  assert.ok(readFileSync(new URL('app/app.routes.ts', src), 'utf8').includes(`title: '${title}'`));
 });

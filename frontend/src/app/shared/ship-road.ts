@@ -2,7 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { FREE_SHIP_FROM } from '../core/cart.service';
 import { VndPipe } from './vnd.pipe';
 
-/** Tiến độ miễn phí giao hàng, vẽ như khu "Giao trước bữa tối" ở trang chủ:
+/** Tiến độ miễn phí giao hàng, vẽ như khu Giao hàng ở trang chủ:
  *  xe FreshMart chạy trên đoạn đường nhựa, càng gần cột "Miễn phí" khi tiền hàng càng gần 300.000 đ.
  *  Dùng ở trang Giỏ hàng (cỡ lớn) và giỏ trượt (compact). */
 @Component({
