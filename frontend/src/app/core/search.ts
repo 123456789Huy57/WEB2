@@ -8,7 +8,9 @@
  *  2. Bỏ các từ đệm như "quả", "mua", "tươi" rồi so lại.
  *  3. Gõ sai dấu: so bỏ dấu.
  *  4. Gõ sai một, hai ký tự: sửa theo các từ có trong tên sản phẩm.
- * Bước 3 và 4 luôn kèm `shownFor` để giao diện ghi rõ đang hiện kết quả cho từ nào.
+ *  5. Vẫn không ra gì mà câu có từ chỉ cách nấu ("thịt bò xào"): tìm phần đứng trước từ đó, vì cửa hàng bán nguyên liệu
+ *     chứ không bán món đã nấu. Chỉ một danh sách từ ngắn, không bỏ từ tùy ý: "khoai lang" không được thành "khoai".
+ * Bước 3, 4 và 5 luôn kèm `shownFor` để giao diện ghi rõ đang hiện kết quả cho từ nào.
  * Trong mỗi bước, món chỉ nhắc tới từ khóa ở cuối tên (mì vị tôm khi tìm "tôm") bị loại chứ không chỉ xếp sau,
  * nếu không thì sắp theo giá sẽ đưa chúng lên đầu.
  */
@@ -32,6 +34,11 @@ export const SYNONYMS: readonly (readonly [string, string])[] = [
 /** Đơn vị, quy cách và từ đệm: không giúp phân biệt món, bỏ được khi so cả câu không ra gì */
 const UNITS = new Set(['combo', 'thùng', 'lốc', 'gói', 'túi', 'hộp', 'chai', 'lon', 'ly', 'cây', 'bịch', 'bình', 'vỉ', 'khay', 'hũ', 'can', 'kg', 'ký', 'gram', 'gr', 'g', 'ml', 'lít']);
 const FILLERS = new Set([...UNITS, 'quả', 'trái', 'củ', 'con', 'loại', 'mua', 'bán', 'giá', 'rẻ', 'tươi', 'ngon', 'sạch', 'các']);
+
+/** Từ chỉ cách nấu: khách gõ tên món ăn, phần đứng trước là nguyên liệu */
+const COOKING = ['rang', 'xào', 'kho'];
+/** Từ tả thêm mà tên trên kệ không ghi: "thịt nạc xay" bán dưới tên "thịt heo xay" */
+const EXTRA = ['nạc'];
 
 const TONES = /[\u0300\u0301\u0303\u0309\u0323]/g;
 export const fold = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
@@ -170,7 +177,24 @@ function corrections(t: Term, ix: Index<SearchableProduct>, alone: boolean, othe
 
 const sorted = <T extends SearchableProduct>(hits: Hit<T>[]): T[] => [...hits].sort((a, b) => b.rank - a.rank || b.p.sold_count - a.p.sold_count || a.p.id.localeCompare(b.p.id)).map(h => h.p);
 
+/** Bỏ phần nấu nướng hoặc từ tả thêm trong câu. null nếu câu không có gì để bỏ. */
+function withoutCooking(query: string): string | null {
+  const words = split(query), marked = words.some(w => term(w).marked);
+  const is = (w: string, list: string[]) => list.some(x => marked ? canon(w) === canon(x) : foldWord(w) === foldWord(x));
+  const at = words.findIndex((w, i) => i > 0 && is(w, COOKING));
+  const kept = (at > 0 ? words.slice(0, at) : words).filter(w => !is(w, EXTRA));
+  return kept.length && kept.length < words.length ? kept.join(' ') : null;
+}
+
 export function searchProducts<T extends SearchableProduct>(products: readonly T[], query: string): SearchResult<T> {
+  const found = searchWords(products, query), shorter = found.items.length ? null : withoutCooking(query);
+  if (!shorter) return found;
+  const again = searchWords(products, shorter);
+  // Đã bỏ bớt từ rồi thì không đoán thêm lỗi gõ nữa.
+  return again.items.length && !again.shownFor ? { ...again, shownFor: shorter } : found;
+}
+
+function searchWords<T extends SearchableProduct>(products: readonly T[], query: string): SearchResult<T> {
   const ix = indexOf(products), text = split(query).join(' ');
   if (!text) return { items: [] };
   const terms = split(text).map(term), short = terms.filter(t => !FILLERS.has(t.raw) && !/^\d+$/.test(t.raw));

@@ -66,6 +66,17 @@ test('tên gọi khác chỉ thêm kết quả, không làm mất món mang tên
   assert.equal(find(products, 'dưa chuột').shownFor, 'dưa leo');
 });
 
+test('gõ tên món ăn thì ra nguyên liệu và có báo; món không bán vẫn không ra gì', () => {
+  const first = (q: string) => { const r = find(products, q); return [r.shownFor, r.items[0]?.name]; };
+  assert.deepEqual(first('lạc rang'), ['lạc', 'Lạc (đậu phộng) cúc đỏ Lý Tưởng gói 400g']);
+  assert.deepEqual(first('thịt nạc xay'), ['thịt xay', 'Thịt heo xay C.P khay 200g']);
+  assert.equal(find(products, 'thịt bò xào').shownFor, 'thịt bò');
+  assert.ok(find(products, 'thịt bò xào').items.every(p => p.subcategoryName === 'Thịt bò' || /bò/i.test(p.name)));
+  assert.equal(find(products, 'thit bo xao').shownFor, 'thit bo');
+  assert.equal(find(products, 'rau muống xào tỏi').shownFor, 'rau muống');
+  for (const q of ['quả dứa', 'ngao', 'thìa là', 'nấm kim trâm', 'khoai lan', 'cocacola', 'nước rửa bát', 'ngao xào', 'đồ nấu lẩu']) assert.deepEqual(names(q), [], q);
+});
+
 test('gợi ý quầy và từ có bán khi không ra kết quả; câu trống, ký tự lạ không lỗi', () => {
   const categories = JSON.parse(readFileSync(new URL('../public/data/categories.json', import.meta.url), 'utf8'));
   assert.equal(matchingAisle(categories, 'hải sản')?.category, 'seafood');
